@@ -32,8 +32,15 @@ import { DialogProvider as DialogProviderConnect } from "../dialog-provider"
 import { DialogAlert } from "../../ui/dialog-alert"
 import { useToast } from "../../ui/toast"
 import { useKV } from "../../context/kv"
+import { DialogUsage } from "../dialog-usage"
+import { fetchUsage } from "../usage-client"
 import { useTextareaKeybindings } from "../textarea-keybindings"
 import { DialogSkill } from "../dialog-skill"
+import { formatUsageResetLong, formatUsageWindowLabel } from "../usage-format"
+import type { UsageEntry } from "../usage-data"
+import { Log } from "@/util/log"
+import { resolveUsageProvider } from "@/usage/command"
+import { usageRemember, usageShouldRefresh, usageWarning, usageWarningKey } from "../usage-toast"
 
 export type PromptProps = {
   sessionID?: string
@@ -57,6 +64,7 @@ export type PromptRef = {
 
 const PLACEHOLDERS = ["Fix a TODO in the codebase", "What is the tech stack of this project?", "Fix broken tests"]
 const SHELL_PLACEHOLDERS = ["ls -la", "git status", "pwd"]
+const log = Log.create({ service: "tui.prompt" })
 
 export function Prompt(props: PromptProps) {
   let input: TextareaRenderable
@@ -77,6 +85,107 @@ export function Prompt(props: PromptProps) {
   const renderer = useRenderer()
   const { theme, syntax } = useTheme()
   const kv = useKV()
+  const [usageSuccessAt, setUsageSuccessAt] = createSignal(0)
+  const [usageFailureAt, setUsageFailureAt] = createSignal(0)
+  const [usageRefreshing, setUsageRefreshing] = createSignal(false)
+  const [previousStatus, setPreviousStatus] = createSignal("idle")
+  const usageSnapshot = new Map<string, UsageEntry["snapshot"]>()
+  const usageShown = new Set<string>()
+
+  function usageToast(entries: UsageEntry[]) {
+    for (const entry of entries) {
+      const previous = usageSnapshot.get(entry.provider)
+      usageSnapshot.set(entry.provider, entry.snapshot)
+      const warning = usageWarning(entry, previous)
+      if (!warning) continue
+
+      const key = usageWarningKey(entry.provider, warning)
+      if (!usageRemember(usageShown, key)) continue
+
+      const label = formatUsageWindowLabel(entry.provider, warning.window, warning.windowMinutes)
+      const reset = warning.resetsAt ? ` Resets ${formatUsageResetLong(warning.resetsAt)}.` : ""
+
+      toast.show({
+        title: `${entry.displayName} usage`,
+        message: `${label} reached ${Math.round(warning.usedPercent)}% used.${reset} Run /usage for details.`,
+        variant: warning.threshold >= 95 ? "error" : "warning",
+        duration: 5000,
+      })
+    }
+  }
+
+  createEffect(
+    on(
+      () => status().type,
+      (current) => {
+        const previous = previousStatus()
+        setPreviousStatus(current)
+        if (previous === "idle") return
+        if (current !== "idle") return
+
+        const provider = resolveUsageProvider({
+          scope: "current",
+          modelProviderID: local.model.current()?.providerID ?? null,
+        })
+        if (!provider) return
+
+        const now = Date.now()
+        if (
+          !usageShouldRefresh({
+            now,
+            successAt: usageSuccessAt(),
+            failureAt: usageFailureAt(),
+            refreshing: usageRefreshing(),
+          })
+        ) {
+          return
+        }
+
+        setUsageRefreshing(true)
+
+        fetchUsage(sdk, { provider, refresh: true })
+          .then((data) => {
+            usageToast(data.entries)
+            setUsageSuccessAt(Date.now())
+          })
+          .catch((error) => {
+            setUsageFailureAt(Date.now())
+            log.debug("usage refresh failed", { provider, error })
+          })
+          .finally(() => {
+            setUsageRefreshing(false)
+          })
+      },
+    ),
+  )
+
+  function firstToken(input: string) {
+    const line = input.split("\n")[0]?.trim()
+    if (!line) return ""
+    return line.split(/\s+/)[0] ?? ""
+  }
+
+  function handleUsageCommand(commandText: string) {
+    fetchUsage(sdk, {
+      command: commandText,
+      modelProviderID: local.model.current()?.providerID,
+      showUsageProviderScope: sync.data.config.tui?.show_usage_provider_scope,
+      showUsageValueMode: sync.data.config.tui?.show_usage_value_mode,
+      refresh: true,
+    })
+      .then((data) => {
+        if (data.entries.length > 0) {
+          dialog.replace(() => <DialogUsage entries={data.entries} errors={data.errors} initialMode={data.mode} />)
+          return
+        }
+        const message = data.error ?? "No usage data available."
+        DialogAlert.show(dialog, "Usage", message)
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        DialogAlert.show(dialog, "Usage", message)
+      })
+  }
 
   function promptModelWarning() {
     toast.show({
@@ -317,18 +426,32 @@ export function Prompt(props: PromptProps) {
 
               return part
             })
-            .filter((part) => part !== null)
+            .filter(Boolean) as typeof nonTextParts
 
-          setStore("prompt", {
-            input: content,
-            // keep only the non-text parts because the text parts were
-            // already expanded inline
-            parts: updatedNonTextParts,
-          })
+          setStore("prompt", "input", content)
+          setStore("prompt", "parts", updatedNonTextParts)
           restoreExtmarksFromParts(updatedNonTextParts)
-          input.cursorOffset = Bun.stringWidth(content)
+          input.gotoBufferEnd()
         },
       },
+      ...iife(() => {
+        const customUsageCommand = sync.data.command.some((x) => x.name === "usage")
+        if (customUsageCommand) return []
+        return [
+          {
+            title: "Show usage limits",
+            value: "usage.show",
+            slashDescription: "Show usage limits (--current|--all, --used|--remaining)",
+            category: "Provider",
+            slash: {
+              name: "usage",
+            },
+            onSelect: () => {
+              handleUsageCommand("/usage")
+            },
+          },
+        ]
+      }),
       {
         title: "Skills",
         value: "prompt.skills",
@@ -527,13 +650,30 @@ export function Prompt(props: PromptProps) {
 
   async function submit() {
     if (props.disabled) return
-    if (autocomplete?.visible) return
+    const promptToken = firstToken(store.prompt.input)
+    const customUsageCommand = sync.data.command.some((x) => x.name === "usage")
+    const isBuiltInUsage = promptToken === "/usage" && !customUsageCommand
+    if (autocomplete?.visible && !isBuiltInUsage) return
     if (!store.prompt.input) return
     const trimmed = store.prompt.input.trim()
     if (trimmed === "exit" || trimmed === "quit" || trimmed === ":q") {
       exit()
       return
     }
+
+    if (isBuiltInUsage && store.mode !== "shell") {
+      handleUsageCommand(store.prompt.input)
+      input.extmarks.clear()
+      setStore("prompt", {
+        input: "",
+        parts: [],
+      })
+      setStore("extmarkToPartIndex", new Map())
+      props.onSubmit?.()
+      input.clear()
+      return
+    }
+
     const selectedModel = local.model.current()
     if (!selectedModel) {
       promptModelWarning()
@@ -571,7 +711,45 @@ export function Prompt(props: PromptProps) {
     const currentMode = store.mode
     const variant = local.model.variant.current()
 
-    if (store.mode === "shell") {
+    const token = firstToken(inputText)
+    const isUsage = token === "/usage" && !customUsageCommand
+    const isShell = store.mode === "shell"
+    const isCommand = token.startsWith("/") && sync.data.command.some((x) => x.name === token.slice(1))
+
+    const finalizeSubmit = (options?: { history?: boolean }) => {
+      const includeHistory = options?.history ?? true
+      if (includeHistory) {
+        history.append({
+          ...store.prompt,
+          mode: currentMode,
+        })
+      }
+      input.extmarks.clear()
+      setStore("prompt", {
+        input: "",
+        parts: [],
+      })
+      setStore("extmarkToPartIndex", new Map())
+      props.onSubmit?.()
+
+      // temporary hack to make sure the message is sent
+      if (!props.sessionID)
+        setTimeout(() => {
+          route.navigate({
+            type: "session",
+            sessionID,
+          })
+        }, 50)
+      input.clear()
+    }
+
+    if (isUsage && !isShell) {
+      handleUsageCommand(inputText)
+      finalizeSubmit({ history: false })
+      return
+    }
+
+    if (isShell) {
       sdk.client.session.shell({
         sessionID,
         agent: local.agent.current().name,
@@ -582,14 +760,11 @@ export function Prompt(props: PromptProps) {
         command: inputText,
       })
       setStore("mode", "normal")
-    } else if (
-      inputText.startsWith("/") &&
-      iife(() => {
-        const firstLine = inputText.split("\n")[0]
-        const command = firstLine.split(" ")[0].slice(1)
-        return sync.data.command.some((x) => x.name === command)
-      })
-    ) {
+      finalizeSubmit()
+      return
+    }
+
+    if (isCommand) {
       // Parse command from first line, preserve multi-line content in arguments
       const firstLineEnd = inputText.indexOf("\n")
       const firstLine = firstLineEnd === -1 ? inputText : inputText.slice(0, firstLineEnd)
@@ -612,50 +787,32 @@ export function Prompt(props: PromptProps) {
             ...x,
           })),
       })
-    } else {
-      sdk.client.session
-        .prompt({
-          sessionID,
-          ...selectedModel,
-          messageID,
-          agent: local.agent.current().name,
-          model: selectedModel,
-          variant,
-          parts: [
-            {
-              id: Identifier.ascending("part"),
-              type: "text",
-              text: inputText,
-            },
-            ...nonTextParts.map((x) => ({
-              id: Identifier.ascending("part"),
-              ...x,
-            })),
-          ],
-        })
-        .catch(() => {})
+      finalizeSubmit()
+      return
     }
-    history.append({
-      ...store.prompt,
-      mode: currentMode,
-    })
-    input.extmarks.clear()
-    setStore("prompt", {
-      input: "",
-      parts: [],
-    })
-    setStore("extmarkToPartIndex", new Map())
-    props.onSubmit?.()
 
-    // temporary hack to make sure the message is sent
-    if (!props.sessionID)
-      setTimeout(() => {
-        route.navigate({
-          type: "session",
-          sessionID,
-        })
-      }, 50)
-    input.clear()
+    sdk.client.session
+      .prompt({
+        sessionID,
+        ...selectedModel,
+        messageID,
+        agent: local.agent.current().name,
+        model: selectedModel,
+        variant,
+        parts: [
+          {
+            id: Identifier.ascending("part"),
+            type: "text",
+            text: inputText,
+          },
+          ...nonTextParts.map((x) => ({
+            id: Identifier.ascending("part"),
+            ...x,
+          })),
+        ],
+      })
+      .catch(() => {})
+    finalizeSubmit()
   }
   const exit = useExit()
 
