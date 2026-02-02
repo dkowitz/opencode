@@ -158,7 +158,7 @@ export namespace SessionProcessor {
                           p.type === "tool" &&
                           p.tool === value.toolName &&
                           p.state.status !== "pending" &&
-                          JSON.stringify(p.state.input) === JSON.stringify(value.input),
+                          JSON.stringify(p.state.input) === JSON.stringify(value.input)
                       )
                     ) {
                       const agent = await Agent.get(input.assistantMessage.agent)
@@ -180,6 +180,14 @@ export namespace SessionProcessor {
                 case "tool-result": {
                   const match = toolcalls[value.toolCallId]
                   if (match && match.state.status === "running") {
+                    const attachments = value.output.attachments?.map(
+                      (attachment: Omit<MessageV2.FilePart, "id" | "messageID" | "sessionID">) => ({
+                        ...attachment,
+                        id: Identifier.ascending("part"),
+                        messageID: match.messageID,
+                        sessionID: match.sessionID,
+                      })
+                    )
                     await Session.updatePart({
                       ...match,
                       state: {
@@ -323,7 +331,7 @@ export namespace SessionProcessor {
                         messageID: input.assistantMessage.id,
                         partID: currentText.id,
                       },
-                      { text: currentText.text },
+                      { text: currentText.text }
                     )
                     currentText.text = textOutput.text
                     currentText.time = {
@@ -352,10 +360,7 @@ export namespace SessionProcessor {
               error: e,
               stack: JSON.stringify(e.stack),
             })
-            const error = MessageV2.fromError(e, { providerID: input.model.providerID })
-            if (MessageV2.ContextOverflowError.isInstance(error)) {
-              // TODO: Handle context overflow error
-            }
+            const error = MessageV2.fromError(e, { providerID: input.model.providerID, abortSignal: input.abort })
             const retry = SessionRetry.retryable(error)
             if (retry !== undefined) {
               attempt++
