@@ -10,6 +10,7 @@ import { createAutoScroll } from "@opencode-ai/ui/hooks"
 import { Mark } from "@opencode-ai/ui/logo"
 
 import { useSync } from "@/context/sync"
+
 import { useLayout } from "@/context/layout"
 import { checksum, base64Encode } from "@opencode-ai/util/encode"
 import { useDialog } from "@opencode-ai/ui/context/dialog"
@@ -37,6 +38,7 @@ export default function Page() {
   const local = useLocal()
   const file = useFile()
   const sync = useSync()
+
   const dialog = useDialog()
   const language = useLanguage()
   const params = useParams()
