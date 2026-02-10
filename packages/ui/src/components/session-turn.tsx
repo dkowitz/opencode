@@ -794,8 +794,8 @@ export function SessionTurn(
                                 data-slot="session-turn-thinking-toggle"
                                 variant="ghost"
                                 size="small"
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={(event) => {
+                                onMouseDown={(e: MouseEvent) => e.preventDefault()}
+                                onClick={(event: MouseEvent) => {
                                   event.stopPropagation()
                                   setStore("showReasoning", (prev) => !prev)
                                 }}
