@@ -285,16 +285,34 @@ export namespace Config {
 
     // Install any additional dependencies defined in the package.json
     // This allows local plugins and custom tools to use external packages
-    await BunProc.run(
-      [
-        "install",
-        // TODO: get rid of this case (see: https://github.com/oven-sh/bun/issues/19936)
-        ...(proxied() ? ["--no-cache"] : []),
-      ],
-      { cwd: dir },
-    ).catch((err) => {
-      log.warn("failed to install dependencies", { dir, error: err })
-    })
+    const args = [
+      "install",
+      // TODO: get rid of this case (see: https://github.com/oven-sh/bun/issues/19936)
+      ...(proxied() ? ["--no-cache"] : []),
+    ]
+
+    const maxAttempts = process.platform === "win32" ? 2 : 1
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await BunProc.run(args, { cwd: dir })
+        return
+      } catch (error) {
+        if (attempt >= maxAttempts) {
+          log.warn("config dependency install failed after retry", {
+            cwd: dir,
+            error: error instanceof Error ? error.message : String(error),
+          })
+          return
+        }
+
+        log.warn("config dependency install failed, retrying", {
+          attempt,
+          cwd: dir,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        await new Promise((resolve) => setTimeout(resolve, 350 * attempt))
+      }
+    }
   }
 
   async function isWritable(dir: string) {
