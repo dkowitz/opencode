@@ -949,14 +949,13 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
       const sendWithModEnter = settings.general.sendWithModEnter()
       const modPressed = isMac ? event.metaKey : event.ctrlKey
 
-      if (sendWithModEnter && modPressed) {
+      if (modPressed || !sendWithModEnter) {
         handleSubmit(event)
-      } else if (!sendWithModEnter) {
-        handleSubmit(event)
-      } else {
-        addPart({ type: "text", content: "\n", start: 0, end: 0 })
-        event.preventDefault()
+        return
       }
+
+      addPart({ type: "text", content: "\n", start: 0, end: 0 })
+      event.preventDefault()
     }
     if (event.key === "Escape") {
       if (store.popover) {
