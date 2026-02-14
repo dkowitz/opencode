@@ -4,8 +4,6 @@ import { spawn } from "bun"
 import z from "zod"
 import { NamedError } from "@opencode-ai/util/error"
 import { Log } from "../util/log"
-import { Env } from "../env"
-
 const SUPPORTED_IDES = [
   { name: "Windsurf" as const, cmd: "windsurf" },
   { name: "Visual Studio Code - Insiders" as const, cmd: "code-insiders" },
@@ -35,9 +33,10 @@ export namespace Ide {
     }),
   )
 
+  // process.env: tests set env vars without Instance context
   export function ide() {
-    if (Env.get("TERM_PROGRAM") === "vscode") {
-      const v = Env.get("GIT_ASKPASS")
+    if (process.env["TERM_PROGRAM"] === "vscode") {
+      const v = process.env["GIT_ASKPASS"]
       for (const ide of SUPPORTED_IDES) {
         if (v?.includes(ide.name)) return ide.name
       }
@@ -45,8 +44,9 @@ export namespace Ide {
     return "unknown"
   }
 
+  // process.env: tests set env vars without Instance context
   export function alreadyInstalled() {
-    return Env.get("OPENCODE_CALLER") === "vscode" || Env.get("OPENCODE_CALLER") === "vscode-insiders"
+    return process.env["OPENCODE_CALLER"] === "vscode" || process.env["OPENCODE_CALLER"] === "vscode-insiders"
   }
 
   export async function install(ide: (typeof SUPPORTED_IDES)[number]["name"]) {
