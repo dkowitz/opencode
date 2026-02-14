@@ -64,7 +64,7 @@ export const FileRoutes = lazy(() =>
         z.object({
           query: z.string(),
           dirs: z.enum(["true", "false"]).optional(),
-          type: z.enum(["file", "directory"]).optional(),
+          type: z.enum(["file", "directory", "all"]).optional(),
           limit: z.coerce.number().int().min(1).max(200).optional(),
         }),
       ),
@@ -76,8 +76,7 @@ export const FileRoutes = lazy(() =>
         const results = await File.search({
           query,
           limit: limit ?? 10,
-          dirs: dirs !== "false",
-          type,
+          type: dirs === "false" ? "file" : type,
         })
         return c.json(results)
       },
