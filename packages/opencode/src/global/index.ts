@@ -12,8 +12,7 @@ const state = path.join(xdgState!, app)
 
 export namespace Global {
   export const Path = {
-    // OPENCODE_TEST_HOME must use process.env directly - bootstrapping occurs before
-    // Env namespace is available. Do NOT migrate to Env.get().
+    // process.env: runs before Env namespace init
     get home() {
       return process.env.OPENCODE_TEST_HOME || os.homedir()
     },

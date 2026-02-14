@@ -1,5 +1,4 @@
-// Static flags intentionally use process.env directly - these are cached at module
-// load time and do NOT support runtime changes. Do NOT migrate to Env.get().
+// process.env: cached at module load, no runtime changes
 function truthy(key: string) {
   const value = process.env[key]?.toLowerCase()
   return value === "true" || value === "1"
