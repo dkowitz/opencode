@@ -12,7 +12,8 @@ const state = path.join(xdgState!, app)
 
 export namespace Global {
   export const Path = {
-    // Allow override via OPENCODE_TEST_HOME for test isolation
+    // OPENCODE_TEST_HOME must use process.env directly - bootstrapping occurs before
+    // Env namespace is available. Do NOT migrate to Env.get().
     get home() {
       return process.env.OPENCODE_TEST_HOME || os.homedir()
     },
