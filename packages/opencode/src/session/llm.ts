@@ -13,7 +13,6 @@ import {
 } from "ai"
 import { clone, mergeDeep, pipe } from "remeda"
 import { ProviderTransform } from "@/provider/transform"
-import { Config } from "@/config/config"
 import { Instance } from "@/project/instance"
 import type { Agent } from "@/agent/agent"
 import type { MessageV2 } from "./message-v2"
@@ -22,6 +21,8 @@ import { SystemPrompt } from "./system"
 import { Flag } from "@/flag/flag"
 import { PermissionNext } from "@/permission/next"
 import { Auth } from "@/auth"
+import { Config } from "@/config/config"
+import { Telemetry, traced } from "@/telemetry"
 
 export namespace LLM {
   const log = Log.create({ service: "llm" })
@@ -43,7 +44,13 @@ export namespace LLM {
 
   export type StreamOutput = StreamTextResult<ToolSet, unknown>
 
-  export async function stream(input: StreamInput) {
+  export const stream = traced<StreamInput, StreamOutput>("llm.stream", (input) => ({
+    "llm.provider_id": input.model.providerID,
+    "llm.model_id": input.model.id,
+    "session.id": input.sessionID,
+    "llm.agent": input.agent.name,
+    "llm.tools_count": Object.keys(input.tools).length,
+  }))(async (input) => {
     const l = log
       .clone()
       .tag("providerID", input.model.providerID)
@@ -250,14 +257,22 @@ export namespace LLM {
         ],
       }),
       experimental_telemetry: {
-        isEnabled: cfg.experimental?.openTelemetry,
+        isEnabled: Telemetry.isEnabled(),
+        functionId: `${input.agent.name}.chat`,
+        recordInputs: true,
+        recordOutputs: true,
         metadata: {
           userId: cfg.username ?? "unknown",
-          sessionId: input.sessionID,
+          "session.id": input.sessionID,
+          "llm.provider_id": input.model.providerID,
+          "llm.model_id": input.model.id,
+          "llm.agent": input.agent.name,
+          "llm.small": input.small ?? false,
+          "llm.tools_count": Object.keys(input.tools).length,
         },
       },
     })
-  }
+  })
 
   async function resolveTools(input: Pick<StreamInput, "tools" | "agent" | "user">) {
     const disabled = PermissionNext.disabled(Object.keys(input.tools), input.agent.permission)

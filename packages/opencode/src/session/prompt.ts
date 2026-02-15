@@ -45,6 +45,7 @@ import { LLM } from "./llm"
 import { iife } from "@/util/iife"
 import { Shell } from "@/shell/shell"
 import { Truncate } from "@/tool/truncation"
+import { Telemetry, traced } from "@/telemetry"
 
 // @ts-ignore
 globalThis.AI_SDK_LOG_WARNINGS = false
@@ -155,34 +156,42 @@ export namespace SessionPrompt {
   })
   export type PromptInput = z.infer<typeof PromptInput>
 
-  export const prompt = fn(PromptInput, async (input) => {
-    const session = await Session.get(input.sessionID)
-    await SessionRevert.cleanup(session)
+  export const prompt = fn(
+    PromptInput,
+    traced<PromptInput, MessageV2.WithParts>("session.prompt", (input) => ({
+      "session.id": input.sessionID,
+      "session.agent": input.agent ?? "",
+      "llm.provider_id": input.model?.providerID ?? "",
+      "llm.model_id": input.model?.modelID ?? "",
+    }))(async (input) => {
+      const session = await Session.get(input.sessionID)
+      await SessionRevert.cleanup(session)
 
-    const message = await createUserMessage(input)
-    await Session.touch(input.sessionID)
+      const message = await createUserMessage(input)
+      await Session.touch(input.sessionID)
 
-    // this is backwards compatibility for allowing `tools` to be specified when
-    // prompting
-    const permissions: PermissionNext.Ruleset = []
-    for (const [tool, enabled] of Object.entries(input.tools ?? {})) {
-      permissions.push({
-        permission: tool,
-        action: enabled ? "allow" : "deny",
-        pattern: "*",
-      })
-    }
-    if (permissions.length > 0) {
-      session.permission = permissions
-      await Session.setPermission({ sessionID: session.id, permission: permissions })
-    }
+      // this is backwards compatibility for allowing `tools` to be specified when
+      // prompting
+      const permissions: PermissionNext.Ruleset = []
+      for (const [tool, enabled] of Object.entries(input.tools ?? {})) {
+        permissions.push({
+          permission: tool,
+          action: enabled ? "allow" : "deny",
+          pattern: "*",
+        })
+      }
+      if (permissions.length > 0) {
+        session.permission = permissions
+        await Session.setPermission({ sessionID: session.id, permission: permissions })
+      }
 
-    if (input.noReply === true) {
-      return message
-    }
+      if (input.noReply === true) {
+        return message
+      }
 
-    return loop({ sessionID: input.sessionID })
-  })
+      return loop({ sessionID: input.sessionID })
+    }),
+  )
 
   export async function resolvePromptParts(template: string): Promise<PromptInput["parts"]> {
     const parts: PromptInput["parts"] = [
@@ -282,6 +291,11 @@ export namespace SessionPrompt {
       })
     }
 
+    using loopSpan = Telemetry.span("session.prompt.loop", {
+      "session.id": sessionID,
+      "session.step": 0,
+      "session.agent": "",
+    })
     using _ = defer(() => cancel(sessionID))
 
     // Structured output state
@@ -325,6 +339,11 @@ export namespace SessionPrompt {
       }
 
       step++
+      using stepSpan = Telemetry.span("session.prompt.step", {
+        "session.id": sessionID,
+        "session.step": step,
+        "session.agent": lastUser.agent,
+      })
       if (step === 1)
         ensureTitle({
           session,

@@ -89,8 +89,15 @@ export const WebFetchTool = Tool.define("webfetch", {
     }
 
     const contentType = response.headers.get("content-type") || ""
+    const statusCode = response.status
+    const responseSize = arrayBuffer.byteLength
     const mime = contentType.split(";")[0]?.trim().toLowerCase() || ""
     const title = `${params.url} (${contentType})`
+    const metadata = {
+      statusCode,
+      contentType,
+      responseSize,
+    }
 
     // Check if response is an image
     const isImage = mime.startsWith("image/") && mime !== "image/svg+xml" && mime !== "image/vnd.fastbidsheet"
@@ -124,13 +131,13 @@ export const WebFetchTool = Tool.define("webfetch", {
           return {
             output: markdown,
             title,
-            metadata: {},
+            metadata,
           }
         }
         return {
           output: content,
           title,
-          metadata: {},
+          metadata,
         }
 
       case "text":
@@ -139,27 +146,27 @@ export const WebFetchTool = Tool.define("webfetch", {
           return {
             output: text,
             title,
-            metadata: {},
+            metadata,
           }
         }
         return {
           output: content,
           title,
-          metadata: {},
+          metadata,
         }
 
       case "html":
         return {
           output: content,
           title,
-          metadata: {},
+          metadata,
         }
 
       default:
         return {
           output: content,
           title,
-          metadata: {},
+          metadata,
         }
     }
   },

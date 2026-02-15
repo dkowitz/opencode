@@ -26,6 +26,8 @@ import { EOL } from "os"
 import { WebCommand } from "./cli/cmd/web"
 import { PrCommand } from "./cli/cmd/pr"
 import { SessionCommand } from "./cli/cmd/session"
+import { Config } from "./config/config"
+import { Telemetry } from "./telemetry"
 import { DbCommand } from "./cli/cmd/db"
 import path from "path"
 import { Global } from "./global"
@@ -42,6 +44,14 @@ process.on("uncaughtException", (e) => {
   Log.Default.error("exception", {
     e: e instanceof Error ? e.message : e,
   })
+})
+
+process.on("SIGTERM", async () => {
+  await Telemetry.shutdown()
+})
+
+process.on("SIGINT", async () => {
+  await Telemetry.shutdown()
 })
 
 const cli = yargs(hideBin(process.argv))
@@ -115,6 +125,11 @@ const cli = yargs(hideBin(process.argv))
         }
       }
       process.stderr.write("Database migration complete." + EOL)
+    }
+
+    const globalConfig = await Config.global()
+    if (globalConfig?.experimental?.openTelemetry) {
+      Telemetry.init(Telemetry.resolveConfig("opencode-cli", true))
     }
   })
   .usage("\n" + UI.logo())
@@ -194,6 +209,8 @@ try {
   }
   process.exitCode = 1
 } finally {
+  // Shutdown telemetry before exit
+  await Telemetry.shutdown()
   // Some subprocesses don't react properly to SIGTERM and similar signals.
   // Most notably, some docker-container-based MCP servers don't handle such signals unless
   // run using `docker run --init`.

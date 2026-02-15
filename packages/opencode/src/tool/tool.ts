@@ -2,6 +2,7 @@ import z from "zod"
 import type { MessageV2 } from "../session/message-v2"
 import type { Agent } from "../agent/agent"
 import type { PermissionNext } from "../permission/next"
+import { Telemetry } from "../telemetry"
 import { Truncate } from "./truncation"
 
 export namespace Tool {
@@ -66,21 +67,36 @@ export namespace Tool {
               { cause: error },
             )
           }
-          const result = await execute(args, ctx)
-          // skip truncation for tools that handle it themselves
-          if (result.metadata.truncated !== undefined) {
-            return result
-          }
-          const truncated = await Truncate.output(result.output, {}, initCtx?.agent)
-          return {
-            ...result,
-            output: truncated.content,
-            metadata: {
-              ...result.metadata,
-              truncated: truncated.truncated,
-              ...(truncated.truncated && { outputPath: truncated.outputPath }),
+          return Telemetry.withSpan(
+            `tool.${id}.execute`,
+            {
+              "tool.name": id,
+              "session.id": ctx.sessionID,
+              ...Telemetry.flattenAttributes("tool.param.", args as Record<string, unknown>),
             },
-          }
+            async (span) => {
+              const result = await execute(args, ctx)
+
+              // skip truncation for tools that handle it themselves
+              if (result.metadata.truncated !== undefined) {
+                span.setAttributes(Telemetry.flattenAttributes("tool.", result.metadata as Record<string, unknown>))
+                return result
+              }
+
+              const truncated = await Truncate.output(result.output, {}, initCtx?.agent)
+              const next = {
+                ...result,
+                output: truncated.content,
+                metadata: {
+                  ...result.metadata,
+                  truncated: truncated.truncated,
+                  ...(truncated.truncated && { outputPath: truncated.outputPath }),
+                },
+              }
+              span.setAttributes(Telemetry.flattenAttributes("tool.", next.metadata as Record<string, unknown>))
+              return next
+            },
+          )
         }
         return toolInfo
       },

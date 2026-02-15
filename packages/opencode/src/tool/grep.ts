@@ -59,7 +59,7 @@ export const GrepTool = Tool.define("grep", {
     if (exitCode === 1 || (exitCode === 2 && !output.trim())) {
       return {
         title: params.pattern,
-        metadata: { matches: 0, truncated: false },
+        metadata: { matches: 0, truncated: false, uniqueFiles: 0 },
         output: "No files found",
       }
     }
@@ -104,12 +104,13 @@ export const GrepTool = Tool.define("grep", {
     if (finalMatches.length === 0) {
       return {
         title: params.pattern,
-        metadata: { matches: 0, truncated: false },
+        metadata: { matches: 0, truncated: false, uniqueFiles: 0 },
         output: "No files found",
       }
     }
 
     const totalMatches = matches.length
+    const uniqueFiles = new Set(matches.map((m) => m.path)).size
     const outputLines = [`Found ${totalMatches} matches${truncated ? ` (showing first ${limit})` : ""}`]
 
     let currentFile = ""
@@ -143,6 +144,7 @@ export const GrepTool = Tool.define("grep", {
       metadata: {
         matches: totalMatches,
         truncated,
+        uniqueFiles,
       },
       output: outputLines.join("\n"),
     }

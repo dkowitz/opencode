@@ -20,6 +20,12 @@ await Log.init({
   })(),
 })
 
+const globalConfig = await Config.global()
+if (globalConfig?.experimental?.openTelemetry) {
+  const { Telemetry } = await import("@/telemetry")
+  Telemetry.init(Telemetry.resolveConfig("opencode-server", true))
+}
+
 process.on("unhandledRejection", (e) => {
   Log.Default.error("rejection", {
     e: e instanceof Error ? e.message : e,
@@ -139,6 +145,8 @@ export const rpc = {
     if (eventStream.abort) eventStream.abort.abort()
     await Instance.disposeAll()
     if (server) server.stop(true)
+    const { Telemetry } = await import("@/telemetry")
+    await Telemetry.shutdown()
   },
 }
 
