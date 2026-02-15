@@ -930,6 +930,7 @@ export namespace Config {
       .enum(["auto", "stacked"])
       .optional()
       .describe("Control diff rendering style: 'auto' adapts to terminal width, 'stacked' always shows single column"),
+    mouse: z.boolean().optional().describe("Enable mouse capture in the TUI (default: true)"),
   })
 
   export const Server = z

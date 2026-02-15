@@ -7,6 +7,7 @@ import { Switch, Match, createEffect, untrack, ErrorBoundary, createSignal, onMo
 import { win32DisableProcessedInput, win32FlushInputBuffer, win32InstallCtrlCGuard } from "./win32"
 import { Installation } from "@/installation"
 import { Flag } from "@/flag/flag"
+import { Config } from "@/config/config"
 import { DialogProvider, useDialog } from "@tui/ui/dialog"
 import { DialogProvider as DialogProviderList } from "@tui/component/dialog-provider"
 import { SDKProvider, useSDK } from "@tui/context/sdk"
@@ -127,6 +128,9 @@ export function tui(input: {
       resolve()
     }
 
+    const globalConfig = await Config.getGlobal()
+    const mouseEnabled = !Flag.OPENCODE_DISABLE_MOUSE && (globalConfig.tui?.mouse ?? true)
+
     render(
       () => {
         return (
@@ -182,6 +186,8 @@ export function tui(input: {
         useKittyKeyboard: {},
         autoFocus: false,
         openConsoleOnError: false,
+        useMouse: mouseEnabled,
+        enableMouseMovement: mouseEnabled,
         consoleOptions: {
           keyBindings: [{ name: "y", ctrl: true, action: "copy-selection" }],
           onCopySelection: (text) => {
