@@ -20,6 +20,8 @@ OpenCode comes with several built-in formatters for popular languages and framew
 | zig                  | .zig, .zon                                                                                               | `zig` command available                                                                               |
 | clang-format         | .c, .cpp, .h, .hpp, .ino, and [more](https://clang.llvm.org/docs/ClangFormat.html)                       | `.clang-format` config file                                                                           |
 | ktlint               | .kt, .kts                                                                                                | `ktlint` command available                                                                            |
+| spotless-maven       | .java                                                                                                    | `spotless-maven-plugin` in `pom.xml`                                                                  |
+| spotless-gradle      | .java                                                                                                    | `com.diffplug.spotless` plugin in `build.gradle`                                                      |
 | ruff                 | .py, .pyi                                                                                                | `ruff` command available with config                                                                  |
 | rustfmt              | .rs                                                                                                      | `rustfmt` command available                                                                           |
 | cargofmt             | .rs                                                                                                      | `cargo fmt` command available                                                                         |
@@ -39,8 +41,6 @@ OpenCode comes with several built-in formatters for popular languages and framew
 | ormolu               | .hs                                                                                                      | `ormolu` command available                                                                            |
 
 So if your project has `prettier` in your `package.json`, OpenCode will automatically use it.
-
----
 
 ## How it works
 
@@ -128,3 +128,19 @@ You can override the built-in formatters or add new ones by specifying the comma
 ```
 
 The **`$FILE` placeholder** in the command will be replaced with the path to the file being formatted.
+
+For example, to disable Spotless formatters or customize the command:
+
+```json title="opencode.json"
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    "spotless-maven": {
+      "disabled": true
+    },
+    "spotless-gradle": {
+      "command": ["./gradlew", "spotlessApply", "-PspotlessIdeHook=$FILE"]
+    }
+  }
+}
+```

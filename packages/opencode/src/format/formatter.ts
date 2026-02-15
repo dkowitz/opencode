@@ -364,3 +364,35 @@ export const ormolu: Info = {
     return Bun.which("ormolu") !== null
   },
 }
+
+export const spotlessMaven: Info = {
+  name: "spotless-maven",
+  command: ["mvn", "spotless:apply", "-DspotlessFiles=$FILE"],
+  extensions: [".java"],
+  async enabled() {
+    const pomFiles = await Filesystem.findUp("pom.xml", Instance.directory, Instance.worktree)
+    for (const pom of pomFiles) {
+      const content = await Bun.file(pom).text()
+      if (/\<artifactId\>spotless-maven-plugin\<\/artifactId\>/i.test(content)) {
+        return true
+      }
+    }
+    return false
+  },
+}
+
+export const spotlessGradle: Info = {
+  name: "spotless-gradle",
+  command: ["gradle", "spotlessApply", "-PspotlessIdeHook=$FILE"],
+  extensions: [".java"],
+  async enabled() {
+    const gradleFiles = await Filesystem.findUp("build.gradle", Instance.directory, Instance.worktree)
+    for (const gradle of gradleFiles) {
+      const content = await Bun.file(gradle).text()
+      if (/['"]com\.diffplug\.spotless['"]/.test(content)) {
+        return true
+      }
+    }
+    return false
+  },
+}
