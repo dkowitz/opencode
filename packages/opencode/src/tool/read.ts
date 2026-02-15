@@ -34,8 +34,12 @@ export const ReadTool = Tool.define("read", {
     const file = Bun.file(filepath)
     const stat = await file.stat().catch(() => undefined)
 
+    const bypassExternal =
+      Boolean(ctx.extra?.["bypassCwdCheck"]) ||
+      (!Instance.containsPath(filepath) && (await InstructionPrompt.systemPaths()).has(filepath))
+
     await assertExternalDirectory(ctx, filepath, {
-      bypass: Boolean(ctx.extra?.["bypassCwdCheck"]),
+      bypass: bypassExternal,
       kind: stat?.isDirectory() ? "directory" : "file",
     })
 
