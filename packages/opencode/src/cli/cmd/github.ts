@@ -1015,7 +1015,7 @@ export const GithubRunCommand = cmd({
         if (isMock) return
 
         console.log("Configuring git...")
-        const config = "http.https://github.com/.extraheader"
+        const config = `http.${ghUrls.serverUrl}/.extraheader`
         // actions/checkout@v6 no longer stores credentials in .git/config,
         // so this may not exist - use nothrow() to handle gracefully
         const ret = await $`git config --local --get ${config}`.nothrow()
@@ -1028,12 +1028,12 @@ export const GithubRunCommand = cmd({
 
         await $`git config --local ${config} "AUTHORIZATION: basic ${newCredentials}"`
         await $`git config --global user.name "${AGENT_USERNAME}"`
-        await $`git config --global user.email "${AGENT_USERNAME}@users.noreply.github.com"`
+        await $`git config --global user.email "${getNoreplyEmail(AGENT_USERNAME, ghUrls.host)}"`
       }
 
       async function restoreGitConfig() {
         if (gitConfig === undefined) return
-        const config = "http.https://github.com/.extraheader"
+        const config = `http.${ghUrls.serverUrl}/.extraheader`
         await $`git config --local ${config} "${gitConfig}"`
       }
 
@@ -1090,7 +1090,7 @@ export const GithubRunCommand = cmd({
           } else {
             await $`git commit -m "${summary}
 
-Co-authored-by: ${actor} <${actor}@users.noreply.github.com>"`
+Co-authored-by: ${actor} <${getNoreplyEmail(actor!, ghUrls.host)}>"`
           }
         }
         await $`git push -u origin ${branch}`
@@ -1102,7 +1102,7 @@ Co-authored-by: ${actor} <${actor}@users.noreply.github.com>"`
           await $`git add .`
           await $`git commit -m "${summary}
 
-Co-authored-by: ${actor} <${actor}@users.noreply.github.com>"`
+Co-authored-by: ${actor} <${getNoreplyEmail(actor!, ghUrls.host)}>"`
         }
         await $`git push`
       }
@@ -1116,7 +1116,7 @@ Co-authored-by: ${actor} <${actor}@users.noreply.github.com>"`
           await $`git add .`
           await $`git commit -m "${summary}
 
-Co-authored-by: ${actor} <${actor}@users.noreply.github.com>"`
+Co-authored-by: ${actor} <${getNoreplyEmail(actor!, ghUrls.host)}>"`
         }
         await $`git push fork HEAD:${remoteBranch}`
       }
