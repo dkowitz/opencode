@@ -38,6 +38,7 @@ export namespace LLM {
     small?: boolean
     tools: Record<string, Tool>
     retries?: number
+    profileID?: string
     toolChoice?: "auto" | "required" | "none"
   }
 
@@ -57,10 +58,10 @@ export namespace LLM {
       providerID: input.model.providerID,
     })
     const [language, cfg, provider, auth] = await Promise.all([
-      Provider.getLanguage(input.model),
+      Provider.getLanguage(input.model, input.profileID),
       Config.get(),
       Provider.getProvider(input.model.providerID),
-      Auth.get(input.model.providerID),
+      Auth.get(input.model.providerID, input.profileID),
     ])
     const isCodex = provider.id === "openai" && auth?.type === "oauth"
 

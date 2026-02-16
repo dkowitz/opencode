@@ -892,13 +892,13 @@ export namespace Provider {
       })
     }
 
-    // load apikeys
-    for (const [providerID, provider] of Object.entries(await Auth.all())) {
+    // load apikeys (uses current/default profile per provider)
+    for (const [providerID, authInfo] of Object.entries(await Auth.all())) {
       if (disabled.has(providerID)) continue
-      if (provider.type === "api") {
+      if (authInfo.type === "api") {
         mergeProvider(providerID, {
           source: "api",
-          key: provider.key,
+          key: authInfo.key,
         })
       }
     }
@@ -924,7 +924,7 @@ export namespace Provider {
 
       // Load for the main provider if auth exists
       if (auth) {
-        const options = await plugin.auth.loader(() => Auth.get(providerID) as any, database[plugin.auth.provider])
+        const options = await plugin.auth.loader(() => auth as any, database[plugin.auth.provider])
         const opts = options ?? {}
         const patch: Partial<Info> = providers[providerID] ? { options: opts } : { source: "custom", options: opts }
         mergeProvider(providerID, patch)
@@ -937,7 +937,7 @@ export namespace Provider {
           const enterpriseAuth = await Auth.get(enterpriseProviderID)
           if (enterpriseAuth) {
             const enterpriseOptions = await plugin.auth.loader(
-              () => Auth.get(enterpriseProviderID) as any,
+              () => enterpriseAuth as any,
               database[enterpriseProviderID],
             )
             const opts = enterpriseOptions ?? {}
@@ -1133,6 +1133,132 @@ export namespace Provider {
     }
   }
 
+  export async function getSDKWithProfile(model: Model, profileID?: string) {
+    try {
+      using _ = log.time("getSDKWithProfile", {
+        providerID: model.providerID,
+        profileID: profileID || "current",
+      })
+
+      const s = await state()
+      const provider = s.providers[model.providerID]
+      if (!provider) {
+        throw new InitError({ providerID: model.providerID })
+      }
+      const options = { ...provider.options }
+
+      if (model.api.npm.includes("@ai-sdk/openai-compatible") && options["includeUsage"] !== false) {
+        options["includeUsage"] = true
+      }
+
+      if (!options["baseURL"]) options["baseURL"] = model.api.url
+
+      if (profileID) {
+        const auth = await Auth.getProfile(model.providerID, profileID) ?? await Auth.get(model.providerID)
+        if (auth && auth.type === "api" && options["apiKey"] === undefined) {
+          options["apiKey"] = auth.key
+        }
+        if (auth && auth.type === "oauth") {
+          options["accessToken"] = auth.access
+          options["refreshToken"] = auth.refresh
+        }
+      } else {
+        if (options["apiKey"] === undefined && provider.key) {
+          options["apiKey"] = provider.key
+        }
+      }
+
+      if (model.headers)
+        options["headers"] = {
+          ...options["headers"],
+          ...model.headers,
+        }
+
+      const key = Bun.hash.xxHash32(
+        JSON.stringify({
+          providerID: model.providerID,
+          npm: model.api.npm,
+          options,
+          profileID: profileID || "current",
+        }),
+      )
+      const existing = s.sdk.get(key)
+      if (existing) return existing
+
+      const customFetch = options["fetch"]
+
+      options["fetch"] = async (input: any, init?: BunFetchRequestInit) => {
+        // Preserve custom fetch if it exists, wrap it with timeout logic
+        const fetchFn = customFetch ?? fetch
+        const opts = init ?? {}
+
+        if (options["timeout"] !== undefined && options["timeout"] !== null) {
+          const signals: AbortSignal[] = []
+          if (opts.signal) signals.push(opts.signal)
+          if (options["timeout"] !== false) signals.push(AbortSignal.timeout(options["timeout"]))
+
+          const combined = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+
+          opts.signal = combined
+        }
+
+        // Strip openai itemId metadata following what codex does
+        // Codex uses #[serde(skip_serializing)] on id fields for all item types:
+        // Message, Reasoning, FunctionCall, LocalShellCall, CustomToolCall, WebSearchCall
+        // IDs are only re-attached for Azure with store=true
+        if (model.api.npm === "@ai-sdk/openai" && opts.body && opts.method === "POST") {
+          const body = JSON.parse(opts.body as string)
+          const isAzure = model.providerID.includes("azure")
+          const keepIds = isAzure && body.store === true
+          if (!keepIds && Array.isArray(body.input)) {
+            for (const item of body.input) {
+              if ("id" in item) {
+                delete item.id
+              }
+            }
+            opts.body = JSON.stringify(body)
+          }
+        }
+
+        return fetchFn(input, {
+          ...opts,
+          // @ts-ignore see here: https://github.com/oven-sh/bun/issues/16682
+          timeout: false,
+        })
+      }
+
+      const bundledFn = BUNDLED_PROVIDERS[model.api.npm]
+      if (bundledFn) {
+        const loaded = bundledFn({
+          name: model.providerID,
+          ...options,
+        })
+        s.sdk.set(key, loaded)
+        return loaded as SDK
+      }
+
+      let installedPath: string
+      if (!model.api.npm.startsWith("file://")) {
+        installedPath = await BunProc.install(model.api.npm, "latest")
+      } else {
+        log.info("loading local provider", { pkg: model.api.npm })
+        installedPath = model.api.npm
+      }
+
+      const mod = await import(installedPath)
+
+      const fn = mod[Object.keys(mod).find((key) => key.startsWith("create"))!]
+      const loaded = fn({
+        name: model.providerID,
+        ...options,
+      })
+      s.sdk.set(key, loaded)
+      return loaded as SDK
+    } catch (e) {
+      throw new InitError({ providerID: model.providerID }, { cause: e })
+    }
+  }
+
   export async function getProvider(providerID: string) {
     return state().then((s) => s.providers[providerID])
   }
@@ -1157,13 +1283,13 @@ export namespace Provider {
     return info
   }
 
-  export async function getLanguage(model: Model): Promise<LanguageModelV2> {
+  export async function getLanguage(model: Model, profileID?: string): Promise<LanguageModelV2> {
     const s = await state()
-    const key = `${model.providerID}/${model.id}`
+    const key = `${model.providerID}/${model.id}${profileID ? `:${profileID}` : ""}`
     if (s.models.has(key)) return s.models.get(key)!
 
     const provider = s.providers[model.providerID]
-    const sdk = await getSDK(model)
+    const sdk = profileID ? await getSDKWithProfile(model, profileID) : await getSDK(model)
 
     try {
       const language = s.modelLoaders[model.providerID]
@@ -1176,7 +1302,7 @@ export namespace Provider {
         throw new ModelNotFoundError(
           {
             modelID: model.id,
-            providerID: model.providerID,
+            providerID: model.providerID
           },
           { cause: e },
         )
