@@ -32,6 +32,7 @@ import DirectoryLayout from "@/pages/directory-layout"
 import { ErrorPage } from "./pages/error"
 const Home = lazy(() => import("@/pages/home"))
 const Session = lazy(() => import("@/pages/session"))
+const Automations = lazy(() => import("@/pages/automations"))
 const Loading = () => <div class="size-full" />
 
 const HomeRoute = () => (
@@ -185,6 +186,14 @@ export function AppInterface(props: { defaultUrl?: string; children?: JSX.Elemen
               root={(routerProps) => <RouterRoot appChildren={props.children}>{routerProps.children}</RouterRoot>}
             >
               <Route path="/" component={HomeRoute} />
+              <Route
+                path="/automations"
+                component={() => (
+                  <Suspense fallback={<Loading />}>
+                    <Automations />
+                  </Suspense>
+                )}
+              />
               <Route path="/:dir" component={DirectoryLayout}>
                 <Route path="/" component={SessionIndexRoute} />
                 <Route path="/session/:id?" component={SessionRoute} />
