@@ -478,6 +478,7 @@ export const GithubRunCommand = cmd({
           : (payload as PullRequestEvent | PullRequestReviewCommentEvent).pull_request.number
       const runUrl = `/${owner}/${repo}/actions/runs/${runId}`
       const shareBaseUrl = isMock ? "https://dev.opencode.ai" : "https://opencode.ai"
+      const ghUrls = getGitHubURLs()
 
       let appToken: string
       let octoRest: Octokit
@@ -510,8 +511,9 @@ export const GithubRunCommand = cmd({
           const actionToken = isMock ? args.token! : await getOidcToken()
           appToken = await exchangeForAppToken(actionToken)
         }
-        octoRest = new Octokit({ auth: appToken })
+        octoRest = new Octokit({ auth: appToken, baseUrl: ghUrls.apiUrl })
         octoGraph = graphql.defaults({
+          baseUrl: ghUrls.apiUrl,
           headers: { authorization: `token ${appToken}` },
         })
 
