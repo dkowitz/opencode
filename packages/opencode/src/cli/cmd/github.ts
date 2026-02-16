@@ -16,7 +16,7 @@ import type {
   PullRequestEvent,
 } from "@octokit/webhooks-types"
 import { UI } from "../ui"
-import { Env } from "@/env"
+
 import { cmd } from "./cmd"
 import { ModelsDev } from "../../provider/models"
 import { Instance } from "@/project/instance"
@@ -482,7 +482,7 @@ export const GithubRunCommand = cmd({
 
       try {
         if (useGithubToken) {
-          const githubToken = Env.get("GITHUB_TOKEN")
+          const githubToken = process.env["GITHUB_TOKEN"]
           if (!githubToken) {
             throw new Error(
               "GITHUB_TOKEN environment variable is not set. When using use_github_token, you must provide GITHUB_TOKEN.",
@@ -642,7 +642,7 @@ export const GithubRunCommand = cmd({
       process.exit(exitCode)
 
       function normalizeModel() {
-        const value = Env.get("MODEL")
+        const value = process.env["MODEL"]
         if (!value) throw new Error(`Environment variable "MODEL" is not set`)
 
         const { providerID, modelID } = Provider.parseModel(value)
@@ -653,13 +653,13 @@ export const GithubRunCommand = cmd({
       }
 
       function normalizeRunId() {
-        const value = Env.get("GITHUB_RUN_ID")
+        const value = process.env["GITHUB_RUN_ID"]
         if (!value) throw new Error(`Environment variable "GITHUB_RUN_ID" is not set`)
         return value
       }
 
       function normalizeShare() {
-        const value = Env.get("SHARE")
+        const value = process.env["SHARE"]
         if (!value) return undefined
         if (value === "true") return true
         if (value === "false") return false
@@ -667,7 +667,7 @@ export const GithubRunCommand = cmd({
       }
 
       function normalizeUseGithubToken() {
-        const value = Env.get("USE_GITHUB_TOKEN")
+        const value = process.env["USE_GITHUB_TOKEN"]
         if (!value) return false
         if (value === "true") return true
         if (value === "false") return false
@@ -675,7 +675,7 @@ export const GithubRunCommand = cmd({
       }
 
       function normalizeOidcBaseUrl(): string {
-        const value = Env.get("OIDC_BASE_URL")
+        const value = process.env["OIDC_BASE_URL"]
         if (!value) return "https://api.opencode.ai"
         return value.replace(/\/+$/, "")
       }
@@ -710,7 +710,7 @@ export const GithubRunCommand = cmd({
       }
 
       async function getUserPrompt() {
-        const customPrompt = Env.get("PROMPT")
+        const customPrompt = process.env["PROMPT"]
         // For repo events and issues events, PROMPT is required since there's no comment to extract from
         if (isRepoEvent || isIssuesEvent) {
           if (!customPrompt) {
@@ -725,7 +725,7 @@ export const GithubRunCommand = cmd({
         }
 
         const reviewContext = getReviewCommentContext()
-        const mentions = (Env.get("MENTIONS") || "/opencode,/oc")
+        const mentions = (process.env["MENTIONS"] || "/opencode,/oc")
           .split(",")
           .map((m) => m.trim().toLowerCase())
           .filter(Boolean)
