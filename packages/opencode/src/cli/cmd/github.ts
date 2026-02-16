@@ -804,7 +804,10 @@ export const GithubRunCommand = cmd({
         : undefined
 
       try {
-        if (useGithubToken) {
+        const ghesAppToken = process.env["GHES_APP_TOKEN"]
+        if (ghesAppToken) {
+          appToken = ghesAppToken
+        } else if (useGithubToken) {
           const githubToken = process.env["GITHUB_TOKEN"]
           if (!githubToken) {
             throw new Error(
