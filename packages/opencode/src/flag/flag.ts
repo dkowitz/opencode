@@ -1,4 +1,3 @@
-// process.env: cached at module load, no runtime changes
 function truthy(key: string) {
   const value = process.env[key]?.toLowerCase()
   return value === "true" || value === "1"

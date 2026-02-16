@@ -12,7 +12,6 @@ const state = path.join(xdgState!, app)
 
 export namespace Global {
   export const Path = {
-    // process.env: runs before Env namespace init
     get home() {
       return process.env.OPENCODE_TEST_HOME || os.homedir()
     },

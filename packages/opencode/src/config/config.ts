@@ -52,7 +52,6 @@ export namespace Config {
     }
   }
 
-  // process.env: module-level, runs before Instance context
   const managedConfigDir = process.env.OPENCODE_TEST_MANAGED_CONFIG_DIR || getManagedConfigDir()
 
   // Custom merge function that concatenates array fields instead of replacing them

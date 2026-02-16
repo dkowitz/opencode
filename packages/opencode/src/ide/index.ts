@@ -33,7 +33,6 @@ export namespace Ide {
     }),
   )
 
-  // process.env: tests set env vars without Instance context
   export function ide() {
     if (process.env["TERM_PROGRAM"] === "vscode") {
       const v = process.env["GIT_ASKPASS"]
@@ -44,7 +43,6 @@ export namespace Ide {
     return "unknown"
   }
 
-  // process.env: tests set env vars without Instance context
   export function alreadyInstalled() {
     return process.env["OPENCODE_CALLER"] === "vscode" || process.env["OPENCODE_CALLER"] === "vscode-insiders"
   }
