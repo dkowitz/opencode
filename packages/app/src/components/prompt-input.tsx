@@ -239,7 +239,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
       // placeholder remain visible when switching to shorter text. Browser doesn't properly
       // clear cached text layout with truncate/ellipsis CSS. Proper fix would be to force
       // element recreation or use a different rendering approach.
-      return `Ask anything... "${PLACEHOLDERS[store.placeholder]}"`.padEnd(70, " ")
+      return placeholder().padEnd(70, " ")
     }
     return currentAgent.description.padEnd(70, " ")
   })
