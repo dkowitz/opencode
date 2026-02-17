@@ -1,3 +1,4 @@
+import { costs, type CostStore } from "@opencode-ai/util/cost"
 import type { AssistantMessage, Message } from "@opencode-ai/sdk/v2/client"
 
 type Provider = {
@@ -31,6 +32,8 @@ type Context = {
 
 type Metrics = {
   totalCost: number
+  ownCost: number
+  missing: string[]
   context: Context | undefined
 }
 
@@ -42,15 +45,25 @@ const lastAssistantWithTokens = (messages: Message[]) => {
   for (let i = messages.length - 1; i >= 0; i--) {
     const msg = messages[i]
     if (msg.role !== "assistant") continue
-    if (tokenTotal(msg) <= 0) continue
-    return msg
+    if (tokenTotal(msg as AssistantMessage) <= 0) continue
+    return msg as AssistantMessage
   }
 }
 
-const build = (messages: Message[] = [], providers: Provider[] = []): Metrics => {
-  const totalCost = messages.reduce((sum, msg) => sum + (msg.role === "assistant" ? msg.cost : 0), 0)
+const build = (messages: Message[] = [], providers: Provider[] = [], store?: CostStore): Metrics => {
+  const id = messages[0]?.sessionID
+  const result = store && id ? costs(id, store) : undefined
+
   const message = lastAssistantWithTokens(messages)
-  if (!message) return { totalCost, context: undefined }
+  if (!message)
+    return {
+      totalCost: result
+        ? result.total
+        : messages.reduce((sum, msg) => sum + (msg.role === "assistant" ? msg.cost : 0), 0),
+      ownCost: result ? result.own : 0,
+      missing: result ? result.missing : [],
+      context: undefined,
+    }
 
   const provider = providers.find((item) => item.id === message.providerID)
   const model = provider?.models[message.modelID]
@@ -58,7 +71,11 @@ const build = (messages: Message[] = [], providers: Provider[] = []): Metrics =>
   const total = tokenTotal(message)
 
   return {
-    totalCost,
+    totalCost: result
+      ? result.total
+      : messages.reduce((sum, msg) => sum + (msg.role === "assistant" ? msg.cost : 0), 0),
+    ownCost: result ? result.own : 0,
+    missing: result ? result.missing : [],
     context: {
       message,
       provider,
@@ -77,6 +94,6 @@ const build = (messages: Message[] = [], providers: Provider[] = []): Metrics =>
   }
 }
 
-export function getSessionContextMetrics(messages: Message[] = [], providers: Provider[] = []) {
-  return build(messages, providers)
+export function getSessionContextMetrics(messages: Message[] = [], providers: Provider[] = [], store?: CostStore) {
+  return build(messages, providers, store)
 }
