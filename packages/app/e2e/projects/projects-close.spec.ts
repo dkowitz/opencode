@@ -48,7 +48,7 @@ test("closing active project navigates to another open project", async ({ page, 
 
         await expect(page).toHaveURL(new RegExp(`/${otherSlug}/session`))
 
-        const menu = await openProjectMenu(page, otherSlug)
+        const menu = await openProjectMenu(page, otherSlug, { itemName: /^Close$/i })
 
         await clickMenuItem(menu, /^Close$/i, { force: true })
 

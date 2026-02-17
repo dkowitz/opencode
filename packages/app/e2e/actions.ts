@@ -354,14 +354,21 @@ export async function openStatusPopover(page: Page) {
   return { rightSection, popoverBody }
 }
 
-export async function openProjectMenu(page: Page, projectSlug: string) {
+export async function openProjectMenu(
+  page: Page,
+  projectSlug: string,
+  options?: { itemName?: string | RegExp },
+) {
   const trigger = page.locator(projectMenuTriggerSelector(projectSlug)).first()
   await expect(trigger).toHaveCount(1)
 
   await trigger.focus()
   await page.keyboard.press("Enter")
 
-  const menu = page.locator(dropdownMenuContentSelector).first()
+  const menuRoot = page.locator(dropdownMenuContentSelector)
+  const menu = options?.itemName
+    ? menuRoot.filter({ has: page.getByRole("menuitem", { name: options.itemName }) }).first()
+    : menuRoot.first()
   const opened = await menu
     .waitFor({ state: "visible", timeout: 1500 })
     .then(() => true)
