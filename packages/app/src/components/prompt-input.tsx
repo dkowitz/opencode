@@ -232,6 +232,23 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     }),
   )
 
+  const placeholderText = createMemo(() => {
+    const currentAgent = local.agent.current()
+    if (currentAgent?.name === "build" || !currentAgent?.description) {
+      // TODO: Padding workaround for rendering bug where ghost characters from previous
+      // placeholder remain visible when switching to shorter text. Browser doesn't properly
+      // clear cached text layout with truncate/ellipsis CSS. Proper fix would be to force
+      // element recreation or use a different rendering approach.
+      return placeholder().padEnd(70, " ")
+    }
+    return currentAgent.description.padEnd(70, " ")
+  })
+
+  const shouldRotatePlaceholder = createMemo(() => {
+    const currentAgent = local.agent.current()
+    return currentAgent?.name === "build" || !currentAgent?.description
+  })
+
   const MAX_HISTORY = 100
   const [history, setHistory] = persisted(
     Persist.global("prompt-history", ["prompt-history.v1"]),
@@ -324,7 +341,8 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
 
   createEffect(() => {
     params.id
-    if (params.id) return
+    editorRef.focus()
+    if (params.id || !shouldRotatePlaceholder()) return
     const interval = setInterval(() => {
       setStore("placeholder", (prev) => (prev + 1) % EXAMPLES.length)
     }, 6500)
@@ -1016,8 +1034,8 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
             }}
           />
           <Show when={!prompt.dirty()}>
-            <div class="absolute top-0 inset-x-0 p-3 pr-12 text-14-regular text-text-weak pointer-events-none whitespace-nowrap truncate">
-              {placeholder()}
+            <div class="absolute top-0 inset-x-0 px-5 py-3 pr-12 text-14-regular text-text-weak pointer-events-none whitespace-nowrap truncate">
+              {store.mode === "shell" ? "Enter shell command..." : placeholderText()}
             </div>
           </Show>
         </div>

@@ -252,7 +252,7 @@ export async function openSessionMoreMenu(page: Page, sessionID: string) {
 }
 
 export async function clickMenuItem(menu: Locator, itemName: string | RegExp, options?: { force?: boolean }) {
-  const item = menu.getByRole("menuitem").filter({ hasText: itemName }).first()
+  const item = menu.getByRole("menuitem", { name: itemName }).first()
   await expect(item).toBeVisible()
   await item.click({ force: options?.force })
 }
@@ -354,35 +354,33 @@ export async function openStatusPopover(page: Page) {
   return { rightSection, popoverBody }
 }
 
-export async function openProjectMenu(page: Page, projectSlug: string) {
+export async function openProjectMenu(
+  page: Page,
+  projectSlug: string,
+  options?: { itemName?: string | RegExp },
+) {
   const trigger = page.locator(projectMenuTriggerSelector(projectSlug)).first()
   await expect(trigger).toHaveCount(1)
 
   await trigger.focus()
   await page.keyboard.press("Enter")
 
-  const menu = page.locator(dropdownMenuContentSelector).first()
+  const menuRoot = page.locator(dropdownMenuContentSelector)
+  const menu = options?.itemName
+    ? menuRoot.filter({ has: page.getByRole("menuitem", { name: options.itemName }) }).first()
+    : menuRoot.first()
   const opened = await menu
-    .waitFor({ state: "visible", timeout: 1500 })
+    .waitFor({ state: "visible", timeout: 2500 })
     .then(() => true)
     .catch(() => false)
 
   if (opened) {
-    const viewport = page.viewportSize()
-    const x = viewport ? Math.max(viewport.width - 5, 0) : 1200
-    const y = viewport ? Math.max(viewport.height - 5, 0) : 800
-    await page.mouse.move(x, y)
     return menu
   }
 
   await trigger.click({ force: true })
 
   await expect(menu).toBeVisible()
-
-  const viewport = page.viewportSize()
-  const x = viewport ? Math.max(viewport.width - 5, 0) : 1200
-  const y = viewport ? Math.max(viewport.height - 5, 0) : 800
-  await page.mouse.move(x, y)
   return menu
 }
 
