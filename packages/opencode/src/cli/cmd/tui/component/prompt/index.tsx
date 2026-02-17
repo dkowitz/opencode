@@ -753,6 +753,9 @@ export function Prompt(props: PromptProps) {
       const example = SHELL_PLACEHOLDERS[store.placeholder % SHELL_PLACEHOLDERS.length]
       return `Run a command... "${example}"`
     }
+    const agent = local.agent.current()
+    const agentHint = (agent.description || agent.prompt || "").trim()
+    if (agent.name !== "build" && agentHint) return agentHint.replace(/\s+/g, " ")
     return `Ask anything... "${PLACEHOLDERS[store.placeholder % PLACEHOLDERS.length]}"`
   })
 
