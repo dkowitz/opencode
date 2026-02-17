@@ -252,7 +252,7 @@ export async function openSessionMoreMenu(page: Page, sessionID: string) {
 }
 
 export async function clickMenuItem(menu: Locator, itemName: string | RegExp, options?: { force?: boolean }) {
-  const item = menu.getByRole("menuitem").filter({ hasText: itemName }).first()
+  const item = menu.getByRole("menuitem", { name: itemName }).first()
   await expect(item).toBeVisible()
   await item.click({ force: options?.force })
 }
@@ -370,26 +370,17 @@ export async function openProjectMenu(
     ? menuRoot.filter({ has: page.getByRole("menuitem", { name: options.itemName }) }).first()
     : menuRoot.first()
   const opened = await menu
-    .waitFor({ state: "visible", timeout: 1500 })
+    .waitFor({ state: "visible", timeout: 2500 })
     .then(() => true)
     .catch(() => false)
 
   if (opened) {
-    const viewport = page.viewportSize()
-    const x = viewport ? Math.max(viewport.width - 5, 0) : 1200
-    const y = viewport ? Math.max(viewport.height - 5, 0) : 800
-    await page.mouse.move(x, y)
     return menu
   }
 
   await trigger.click({ force: true })
 
   await expect(menu).toBeVisible()
-
-  const viewport = page.viewportSize()
-  const x = viewport ? Math.max(viewport.width - 5, 0) : 1200
-  const y = viewport ? Math.max(viewport.height - 5, 0) : 800
-  await page.mouse.move(x, y)
   return menu
 }
 

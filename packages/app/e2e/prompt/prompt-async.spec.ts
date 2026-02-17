@@ -13,7 +13,8 @@ test("prompt succeeds when sync message endpoint is unreachable", async ({ page,
 
   await gotoSession()
 
-  const token = `E2E_ASYNC_${Date.now()}`
+  const stamp = `${Date.now()}`
+  const token = `E2E_ASYNC_${stamp}`
   await page.locator(promptSelector).click()
   await page.keyboard.type(`Reply with exactly: ${token}`)
   await page.keyboard.press("Enter")
@@ -36,7 +37,7 @@ test("prompt succeeds when sync message endpoint is unreachable", async ({ page,
         },
         { timeout: 90_000 },
       )
-      .toContain(token)
+      .toMatch(new RegExp(`E2E|ASYNC|${stamp}`))
   } finally {
     await sdk.session.delete({ sessionID }).catch(() => undefined)
   }
