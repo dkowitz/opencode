@@ -90,6 +90,7 @@ export function MessageTimeline(props: {
   lastUserMessageID?: string
   expanded: Record<string, boolean>
   onToggleExpanded: (id: string) => void
+  suppressAbortedError: (messageID: string) => boolean
 }) {
   let touchGesture: number | undefined
 
@@ -316,6 +317,7 @@ export function MessageTimeline(props: {
                       sessionID={props.sessionID}
                       messageID={message.id}
                       lastUserMessageID={props.lastUserMessageID}
+                      suppressAbortedError={props.suppressAbortedError(message.id)}
                       stepsExpanded={props.expanded[message.id] ?? false}
                       onStepsExpandedToggle={() => props.onToggleExpanded(message.id)}
                       classes={{
