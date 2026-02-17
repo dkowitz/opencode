@@ -234,19 +234,21 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
 
   const placeholderText = createMemo(() => {
     const currentAgent = local.agent.current()
-    if (currentAgent?.name === "build" || !currentAgent?.description) {
+    const agentHint = (currentAgent?.description || currentAgent?.prompt || "").trim()
+    if (currentAgent?.name === "build" || !agentHint) {
       // TODO: Padding workaround for rendering bug where ghost characters from previous
       // placeholder remain visible when switching to shorter text. Browser doesn't properly
       // clear cached text layout with truncate/ellipsis CSS. Proper fix would be to force
       // element recreation or use a different rendering approach.
       return placeholder().padEnd(70, " ")
     }
-    return currentAgent.description.padEnd(70, " ")
+    return agentHint.replace(/\s+/g, " ").padEnd(70, " ")
   })
 
   const shouldRotatePlaceholder = createMemo(() => {
     const currentAgent = local.agent.current()
-    return currentAgent?.name === "build" || !currentAgent?.description
+    const agentHint = (currentAgent?.description || currentAgent?.prompt || "").trim()
+    return currentAgent?.name === "build" || !agentHint
   })
 
   const MAX_HISTORY = 100
