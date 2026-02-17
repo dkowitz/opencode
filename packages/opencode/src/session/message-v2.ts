@@ -36,6 +36,13 @@ export namespace MessageV2 {
       reason: z.enum([ABORT_REASON.CONFIG_RELOAD, ABORT_REASON.USER_INTERRUPT]).optional(),
     }),
   )
+  export const StructuredOutputError = NamedError.create(
+    "StructuredOutputError",
+    z.object({
+      message: z.string(),
+      retries: z.number(),
+    }),
+  )
   export const AuthError = NamedError.create(
     "ProviderAuthError",
     z.object({

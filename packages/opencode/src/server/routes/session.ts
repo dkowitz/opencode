@@ -275,19 +275,21 @@ export const SessionRoutes = lazy(() =>
       async (c) => {
         const sessionID = c.req.valid("param").sessionID
         const updates = c.req.valid("json")
+        let session = await Session.get(sessionID)
 
-        const updatedSession = await Session.update(
-          sessionID,
-          (session) => {
-            if (updates.title !== undefined) {
-              session.title = updates.title
-            }
-            if (updates.time?.archived !== undefined) session.time.archived = updates.time.archived
-          },
-          { touch: false }
-        )
-
-        return c.json(updatedSession)
+        if (updates.title !== undefined) {
+          session = await Session.setTitle({
+            sessionID,
+            title: updates.title,
+          })
+        }
+        if (updates.time?.archived !== undefined) {
+          session = await Session.setArchived({
+            sessionID,
+            time: updates.time.archived,
+          })
+        }
+        return c.json(session)
       }
     )
     .post(

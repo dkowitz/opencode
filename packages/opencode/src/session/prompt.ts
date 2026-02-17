@@ -280,6 +280,12 @@ export namespace SessionPrompt {
     return controller.signal
   }
 
+  function resume(sessionID: string) {
+    const s = state()
+    if (!s[sessionID]) return
+    return s[sessionID].abort.signal
+  }
+
   export function cancel(sessionID: string, reason?: MessageV2.AbortReason) {
     log.info("cancel", { sessionID, reason })
     const s = state()
