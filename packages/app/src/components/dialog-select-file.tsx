@@ -155,7 +155,7 @@ function createFileEntries(props: {
     const category = props.language.t("palette.group.files")
     const nodes = props.file.tree.children("")
     const paths = nodes
-      .filter((node) => node.type === "file")
+      .filter((node) => node.type === "file" && !node.ignored)
       .map((node) => node.path)
       .sort((a, b) => a.localeCompare(b))
     return paths.slice(0, ENTRY_LIMIT).map((path) => createFileEntry(path, category))
