@@ -91,6 +91,11 @@ const startEventStream = (directory: string) => {
     Log.Default.error("event stream error", {
       error: error instanceof Error ? error.message : error,
     })
+    // Ensure process exits on stream errors to prevent hanging
+    // Only exit if not in test environment to avoid interfering with E2E tests
+    if (!process.env.OPENCODE_E2E_SESSION_TITLE) {
+      process.exit(1)
+    }
   })
 }
 
