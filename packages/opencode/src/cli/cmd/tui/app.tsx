@@ -652,6 +652,24 @@ function App() {
         dialog.clear()
       },
     },
+    {
+      title: "Reload configuration",
+      value: "app.reload",
+      keybind: "app_reload",
+      slash: {
+        name: "reload",
+      },
+      onSelect: (dialog) => {
+        dialog.clear()
+        dialog.startReload()
+        sdk.client.config
+          .reload()
+          .then(() => toast.show({ variant: "info", message: "Reloaded configuration" }))
+          .catch(() => toast.error("Failed to reload configuration"))
+          .finally(() => dialog.endReload())
+      },
+      category: "System",
+    },
   ])
 
   createEffect(() => {
