@@ -1,5 +1,4 @@
 import { BusEvent } from "@/bus/bus-event"
-import { Bus } from "@/bus"
 import z from "zod"
 
 export const TuiEvent = {
@@ -43,6 +42,33 @@ export const TuiEvent = {
     "tui.session.select",
     z.object({
       sessionID: z.string().regex(/^ses/).describe("Session ID to navigate to"),
+    }),
+  ),
+  RendererSuspendRequest: BusEvent.define(
+    "tui.renderer.suspend.request",
+    z.object({
+      token: z.string(),
+      sessionID: z.string().optional(),
+      callID: z.string().optional(),
+      reason: z.string().optional(),
+    }),
+  ),
+  RendererSuspendAck: BusEvent.define(
+    "tui.renderer.suspend.ack",
+    z.object({
+      token: z.string(),
+    }),
+  ),
+  RendererResumeRequest: BusEvent.define(
+    "tui.renderer.resume.request",
+    z.object({
+      token: z.string(),
+    }),
+  ),
+  RendererResumeAck: BusEvent.define(
+    "tui.renderer.resume.ack",
+    z.object({
+      token: z.string(),
     }),
   ),
 }

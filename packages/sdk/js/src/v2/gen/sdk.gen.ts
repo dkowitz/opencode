@@ -22,6 +22,10 @@ import type {
   EventSubscribeResponses,
   EventTuiCommandExecute,
   EventTuiPromptAppend,
+  EventTuiRendererResumeAck,
+  EventTuiRendererResumeRequest,
+  EventTuiRendererSuspendAck,
+  EventTuiRendererSuspendRequest,
   EventTuiSessionSelect,
   EventTuiToastShow,
   ExperimentalResourceListResponses,
@@ -2933,7 +2937,15 @@ export class Tui extends HeyApiClient {
   public publish<ThrowOnError extends boolean = false>(
     parameters?: {
       directory?: string
-      body?: EventTuiPromptAppend | EventTuiCommandExecute | EventTuiToastShow | EventTuiSessionSelect
+      body?:
+        | EventTuiPromptAppend
+        | EventTuiCommandExecute
+        | EventTuiToastShow
+        | EventTuiSessionSelect
+        | EventTuiRendererSuspendRequest
+        | EventTuiRendererSuspendAck
+        | EventTuiRendererResumeRequest
+        | EventTuiRendererResumeAck
     },
     options?: Options<never, ThrowOnError>,
   ) {
