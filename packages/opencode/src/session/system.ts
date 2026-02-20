@@ -17,12 +17,16 @@ export namespace SystemPrompt {
   }
 
   export function provider(model: Provider.Model) {
-    if (model.api.id.includes("gpt-5")) return [PROMPT_CODEX]
-    if (model.api.id.includes("gpt-") || model.api.id.includes("o1") || model.api.id.includes("o3"))
-      return [PROMPT_BEAST]
-    if (model.api.id.includes("gemini-")) return [PROMPT_GEMINI]
-    if (model.api.id.includes("claude")) return [PROMPT_ANTHROPIC]
-    if (model.api.id.toLowerCase().includes("trinity")) return [PROMPT_TRINITY]
+    const apiId = model.api.id
+    const underlying = ((model.options?.underlyingModel as string) ?? "").toLowerCase()
+    const isLiteLLMClaude =
+      model.providerID === "litellm" && (underlying.includes("claude") || underlying.includes("anthropic"))
+
+    if (apiId.includes("gpt-5")) return [PROMPT_CODEX]
+    if (apiId.includes("gpt-") || apiId.includes("o1") || apiId.includes("o3")) return [PROMPT_BEAST]
+    if (apiId.includes("gemini-")) return [PROMPT_GEMINI]
+    if (apiId.includes("claude") || isLiteLLMClaude) return [PROMPT_ANTHROPIC]
+    if (apiId.toLowerCase().includes("trinity")) return [PROMPT_TRINITY]
     return [PROMPT_ANTHROPIC_WITHOUT_TODO]
   }
 
