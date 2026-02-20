@@ -593,13 +593,17 @@ export namespace Provider {
       const config = await Config.get()
       const providerConfig = config.provider?.["litellm"]
 
-      const hasEnv = !!(Env.get("LITELLM_API_KEY") || Env.get("LITELLM_HOST") || Env.get("LITELLM_BASE_URL"))
-      const hasConfig = !!providerConfig
       const auth = await Auth.get("litellm")
-      const hasAuth = auth?.type === "api"
 
       // Skip discovery when there is no configuration at all
-      if (!hasEnv && !hasConfig && !hasAuth) return { autoload: false }
+      if (
+        !providerConfig &&
+        !Env.get("LITELLM_API_KEY") &&
+        !Env.get("LITELLM_HOST") &&
+        !Env.get("LITELLM_BASE_URL") &&
+        auth?.type !== "api"
+      )
+        return { autoload: false }
 
       const baseURL =
         providerConfig?.options?.baseURL ??
@@ -611,7 +615,7 @@ export namespace Provider {
         if (providerConfig?.options?.apiKey) return providerConfig.options.apiKey
         const envKey = Env.get("LITELLM_API_KEY")
         if (envKey) return envKey
-        if (hasAuth) return auth.key
+        if (auth?.type === "api") return auth.key
         return undefined
       })()
 
