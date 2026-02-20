@@ -593,6 +593,14 @@ export namespace Provider {
       const config = await Config.get()
       const providerConfig = config.provider?.["litellm"]
 
+      const hasEnv = !!(Env.get("LITELLM_API_KEY") || Env.get("LITELLM_HOST") || Env.get("LITELLM_BASE_URL"))
+      const hasConfig = !!providerConfig
+      const auth = await Auth.get("litellm")
+      const hasAuth = auth?.type === "api"
+
+      // Skip discovery when there is no configuration at all
+      if (!hasEnv && !hasConfig && !hasAuth) return { autoload: false }
+
       const baseURL =
         providerConfig?.options?.baseURL ??
         Env.get("LITELLM_HOST") ??
@@ -603,8 +611,7 @@ export namespace Provider {
         if (providerConfig?.options?.apiKey) return providerConfig.options.apiKey
         const envKey = Env.get("LITELLM_API_KEY")
         if (envKey) return envKey
-        const auth = await Auth.get("litellm")
-        if (auth?.type === "api") return auth.key
+        if (hasAuth) return auth.key
         return undefined
       })()
 
@@ -856,11 +863,8 @@ export namespace Provider {
       }
     }
 
-    // Seed LiteLLM provider when env vars exist but no entry in database
-    if (
-      !database["litellm"] &&
-      (Env.get("LITELLM_API_KEY") || Env.get("LITELLM_HOST") || Env.get("LITELLM_BASE_URL"))
-    ) {
+    // Seed LiteLLM provider so it is always available for interactive configuration
+    if (!database["litellm"]) {
       database["litellm"] = {
         id: "litellm",
         name: "LiteLLM",
