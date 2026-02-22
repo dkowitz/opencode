@@ -192,6 +192,7 @@ export function SessionTurn(
     stepsExpanded?: boolean
     onStepsExpandedToggle?: () => void
     onUserInteracted?: () => void
+    showReasoningSummaries?: boolean
     classes?: {
       root?: string
       content?: string
