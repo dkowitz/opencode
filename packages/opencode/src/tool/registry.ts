@@ -43,7 +43,16 @@ export namespace ToolRegistry {
     if (matches.length) await Config.waitForDependencies()
     for (const match of matches) {
       const namespace = path.basename(match, path.extname(match))
-      const mod = await import(match)
+      let mod
+      try {
+        mod = await import(match)
+      } catch (error) {
+        log.error("failed to load custom tool", {
+          path: match,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        continue
+      }
       for (const [id, def] of Object.entries<ToolDefinition>(mod)) {
         custom.push(fromPlugin(id === "default" ? namespace : `${namespace}_${id}`, def))
       }
