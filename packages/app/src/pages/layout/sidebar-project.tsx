@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show, type Accessor, type JSX } from "solid-js"
 import { base64Encode } from "@opencode-ai/util/encode"
+import { getFilename } from "@opencode-ai/util/path"
 import { Button } from "@opencode-ai/ui/button"
 import { ContextMenu } from "@opencode-ai/ui/context-menu"
 import { HoverCard } from "@opencode-ai/ui/hover-card"
@@ -343,40 +344,53 @@ export const SortableProject = (props: {
     />
   )
 
+
+  const parentName = (path: string) => {
+    const clean = path.replace(/[\\/]+$/, "")
+    const idx = Math.max(clean.lastIndexOf("/"), clean.lastIndexOf("\\"))
+    if (idx <= 0) return ""
+    return getFilename(clean.slice(0, idx))
+  }
+
   return (
     // @ts-ignore
     <div use:sortable classList={{ "opacity-30": sortable.isActiveDraggable }}>
-      <Show when={preview()} fallback={tile()}>
-        <HoverCard
-          open={open() && !menu()}
-          openDelay={0}
-          closeDelay={0}
-          placement="right-start"
-          gutter={6}
-          trigger={tile()}
-          onOpenChange={(value) => {
-            if (menu()) return
-            setOpen(value)
-            if (value) props.ctx.setHoverSession(undefined)
-          }}
-        >
-          <ProjectPreviewPanel
-            project={props.project}
-            mobile={props.mobile}
-            selected={selected}
-            workspaceEnabled={workspaceEnabled}
-            workspaces={workspaces}
-            label={label}
-            projectSessions={projectSessions}
-            projectChildren={projectChildren}
-            workspaceSessions={workspaceSessions}
-            workspaceChildren={workspaceChildren}
-            setOpen={setOpen}
-            ctx={props.ctx}
-            language={language}
-          />
-        </HoverCard>
-      </Show>
+      <div class="flex flex-col items-center">
+        <span class="text-[10px] leading-tight text-text-base text-center truncate w-10" title={parentName(props.project.worktree)}>
+          {parentName(props.project.worktree)}
+        </span>
+        <Show when={preview()} fallback={tile()}>
+          <HoverCard
+            open={open() && !menu()}
+            openDelay={0}
+            closeDelay={0}
+            placement="right-start"
+            gutter={6}
+            trigger={tile()}
+            onOpenChange={(value) => {
+              if (menu()) return
+              setOpen(value)
+              if (value) props.ctx.setHoverSession(undefined)
+            }}
+          >
+            <ProjectPreviewPanel
+              project={props.project}
+              mobile={props.mobile}
+              selected={selected}
+              workspaceEnabled={workspaceEnabled}
+              workspaces={workspaces}
+              label={label}
+              projectSessions={projectSessions}
+              projectChildren={projectChildren}
+              workspaceSessions={workspaceSessions}
+              workspaceChildren={workspaceChildren}
+              setOpen={setOpen}
+              ctx={props.ctx}
+              language={language}
+            />
+          </HoverCard>
+        </Show>
+      </div>
     </div>
   )
 }
