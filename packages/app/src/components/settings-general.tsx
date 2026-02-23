@@ -487,6 +487,8 @@ export const SettingsGeneral: Component = () => {
       <div class="flex flex-col gap-8 w-full">
         <AppearanceSection />
 
+        <FeedSection />
+
         <InputSection />
 
         <NotificationsSection />
