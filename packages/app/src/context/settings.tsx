@@ -23,6 +23,9 @@ export interface Settings {
     autoSave: boolean
     releaseNotes: boolean
     sendWithModEnter: boolean
+    showReasoningSummaries: boolean
+    shellToolPartsExpanded: boolean
+    editToolPartsExpanded: boolean
   }
   updates: {
     startup: boolean
@@ -44,6 +47,9 @@ const defaultSettings: Settings = {
     autoSave: true,
     releaseNotes: true,
     sendWithModEnter: false,
+    showReasoningSummaries: false,
+    shellToolPartsExpanded: true,
+    editToolPartsExpanded: false,
   },
   updates: {
     startup: true,
@@ -125,6 +131,13 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         sendWithModEnter: withFallback(() => store.general?.sendWithModEnter, defaultSettings.general.sendWithModEnter),
         setSendWithModEnter(value: boolean) {
           setStore("general", "sendWithModEnter", value)
+        },
+        showReasoningSummaries: withFallback(
+          () => store.general?.showReasoningSummaries,
+          defaultSettings.general.showReasoningSummaries,
+        ),
+        setShowReasoningSummaries(value: boolean) {
+          setStore("general", "showReasoningSummaries", value)
         },
         shellToolPartsExpanded: withFallback(
           () => store.general?.shellToolPartsExpanded,
