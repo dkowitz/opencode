@@ -20,17 +20,32 @@ export namespace ProviderAuth {
 
   export const Method = z
     .object({
-      type: z.union([z.literal("oauth"), z.literal("api")]),
+      type: z.union([z.literal("oauth"), z.literal("api"), z.literal("env"), z.literal("aws")]),
       label: z.string(),
+      env: z.array(z.string()).optional(),
     })
     .meta({
       ref: "ProviderAuthMethod",
     })
   export type Method = z.infer<typeof Method>
 
+  const ENV_AUTH_PROVIDERS: Record<string, Method[]> = {
+    "amazon-bedrock": [
+      {
+        type: "aws",
+        label: "IAM credentials",
+      },
+      {
+        type: "env",
+        label: "Environment variables",
+        env: ["AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_BEARER_TOKEN_BEDROCK"],
+      },
+    ],
+  }
+
   export async function methods() {
     const s = await state().then((x) => x.methods)
-    return mapValues(s, (x) =>
+    const result = mapValues(s, (x) =>
       x.methods.map(
         (y): Method => ({
           type: y.type,
@@ -38,6 +53,11 @@ export namespace ProviderAuth {
         }),
       ),
     )
+    for (const [providerID, methods] of Object.entries(ENV_AUTH_PROVIDERS)) {
+      if (!result[providerID]) result[providerID] = []
+      result[providerID].push(...methods)
+    }
+    return result
   }
 
   export const Authorization = z

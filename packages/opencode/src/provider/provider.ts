@@ -214,17 +214,18 @@ export namespace Provider {
 
       const auth = await Auth.get("amazon-bedrock")
 
-      // Region precedence: 1) config file, 2) env var, 3) default
+      // Region precedence: 1) config file, 2) auth.json aws creds, 3) env var, 4) default
       const configRegion = providerConfig?.options?.region
+      const authRegion = auth?.type === "aws" ? auth.region : undefined
       const envRegion = Env.get("AWS_REGION")
-      const defaultRegion = configRegion ?? envRegion ?? "us-east-1"
+      const defaultRegion = configRegion ?? authRegion ?? envRegion ?? "us-east-1"
 
       // Profile: config file takes precedence over env var
       const configProfile = providerConfig?.options?.profile
       const envProfile = Env.get("AWS_PROFILE")
       const profile = configProfile ?? envProfile
 
-      const awsAccessKeyId = Env.get("AWS_ACCESS_KEY_ID")
+      const awsAccessKeyId = auth?.type === "aws" ? auth.accessKeyId : Env.get("AWS_ACCESS_KEY_ID")
 
       // TODO: Using process.env directly because Env.set only updates a process.env shallow copy,
       // until the scope of the Env API is clarified (test only or runtime?)
@@ -254,6 +255,12 @@ export namespace Provider {
       // Only use credential chain if no bearer token exists
       // Bearer token takes precedence over credential chain (profiles, access keys, IAM roles, web identity tokens)
       if (!awsBearerToken) {
+        if (auth?.type === "aws") {
+          process.env.AWS_ACCESS_KEY_ID = auth.accessKeyId
+          process.env.AWS_SECRET_ACCESS_KEY = auth.secretAccessKey
+          if (auth.region) process.env.AWS_REGION = auth.region
+        }
+
         // Build credential provider options (only pass profile if specified)
         const credentialProviderOptions = profile ? { profile } : {}
 
