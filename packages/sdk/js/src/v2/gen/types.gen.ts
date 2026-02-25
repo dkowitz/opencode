@@ -1683,6 +1683,10 @@ export type Config = {
    */
   tui?: {
     /**
+     * Maximum number of messages to render in TUI to prevent lag on long sessions. Use 'none' for unlimited.
+     */
+    message_limit?: number | "none"
+    /**
      * TUI scroll speed
      */
     scroll_speed?: number
