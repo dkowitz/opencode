@@ -1699,6 +1699,27 @@ export type Config = {
      * Control diff rendering style: 'auto' adapts to terminal width, 'stacked' always shows single column
      */
     diff_style?: "auto" | "stacked"
+    /**
+     * Status line template configuration
+     */
+    status_line?: {
+      /**
+       * Template strings per display target with {variable:format} placeholders
+       */
+      templates?: {
+        [key: string]: string
+      }
+      /**
+       * Polling interval in seconds
+       */
+      interval?: number
+      /**
+       * Named shell commands available as {shell:name} in templates
+       */
+      commands?: {
+        [key: string]: string
+      }
+    }
   }
   server?: ServerConfig
   /**
@@ -4935,6 +4956,30 @@ export type TuiSelectSessionResponses = {
 }
 
 export type TuiSelectSessionResponse = TuiSelectSessionResponses[keyof TuiSelectSessionResponses]
+
+export type TuiStatuslineData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    sessionID?: string
+  }
+  url: "/tui/statusline"
+}
+
+export type TuiStatuslineResponses = {
+  /**
+   * Resolved status line templates
+   */
+  200: {
+    templates: {
+      [key: string]: string
+    }
+    interval: number
+  } | null
+}
+
+export type TuiStatuslineResponse = TuiStatuslineResponses[keyof TuiStatuslineResponses]
 
 export type TuiControlNextData = {
   body?: never

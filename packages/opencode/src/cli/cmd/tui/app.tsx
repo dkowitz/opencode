@@ -38,6 +38,7 @@ import { ArgsProvider, useArgs, type Args } from "./context/args"
 import open from "open"
 import { writeHeapSnapshot } from "v8"
 import { PromptRefProvider, usePromptRef } from "./context/prompt"
+import { StatusLineProvider, useStatusLine } from "./context/statusline"
 
 async function getTerminalBackgroundColor(): Promise<"dark" | "light"> {
   // can't set raw mode if not a TTY
@@ -148,6 +149,7 @@ export function tui(input: {
                         <SyncProvider>
                           <ThemeProvider mode={mode}>
                             <LocalProvider>
+                              <StatusLineProvider>
                               <KeybindProvider>
                                 <PromptStashProvider>
                                   <DialogProvider>
@@ -163,7 +165,8 @@ export function tui(input: {
                                   </DialogProvider>
                                 </PromptStashProvider>
                               </KeybindProvider>
-                            </LocalProvider>
+                            </StatusLineProvider>
+                          </LocalProvider>
                           </ThemeProvider>
                         </SyncProvider>
                       </SDKProvider>
@@ -210,6 +213,7 @@ function App() {
   const sync = useSync()
   const exit = useExit()
   const promptRef = usePromptRef()
+  const statusline = useStatusLine()
 
   useKeyboard((evt) => {
     if (!Flag.OPENCODE_EXPERIMENTAL_DISABLE_COPY_ON_SELECT) return
@@ -259,6 +263,12 @@ function App() {
   // Update terminal window title based on current route and session
   createEffect(() => {
     if (!terminalTitleEnabled() || Flag.OPENCODE_DISABLE_TERMINAL_TITLE) return
+
+    const custom = statusline.templates().terminal_title
+    if (custom) {
+      renderer.setTerminalTitle(custom)
+      return
+    }
 
     if (route.data.type === "home") {
       renderer.setTerminalTitle("OpenCode")
