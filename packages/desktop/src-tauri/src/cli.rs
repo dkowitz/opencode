@@ -232,6 +232,23 @@ fn shell_escape(input: &str) -> String {
     escaped
 }
 
+/// Probes the user's interactive login shell to read an env var value.
+/// This is needed because the sidecar runs via `zsh -il -c "..."` which sources
+/// `.zshrc`/`.bashrc`, and those may set env vars that the Tauri parent process
+/// doesn't have (e.g. when launched from Finder).
+pub fn probe_shell_env(_app: &tauri::AppHandle, var: &str) -> Option<String> {
+    let shell = get_user_shell();
+    let cmd = format!("echo ${var}");
+    let output = std::process::Command::new(&shell)
+        .args(["-il", "-c", &cmd])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if value.is_empty() { None } else { Some(value) }
+}
+
 pub fn spawn_command(
     app: &tauri::AppHandle,
     args: &str,
@@ -313,10 +330,24 @@ pub fn spawn_command(
         let sidecar = get_sidecar_path(app);
         let shell = get_user_shell();
 
-        let line = if shell.ends_with("/nu") {
-            format!("^\"{}\" {}", sidecar.display(), args)
+        // Build inline env prefix (e.g. "FOO=bar BAZ=qux") so the vars are set
+        // after the shell's login config has been sourced.
+        let env_prefix = extra_env
+            .iter()
+            .map(|(k, v)| format!("{}=\"{}\"", k, v.replace('"', "\\\"")))
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        let binary = if shell.ends_with("/nu") {
+            format!("^\"{}\"", sidecar.display())
         } else {
-            format!("\"{}\" {}", sidecar.display(), args)
+            format!("\"{}\"", sidecar.display())
+        };
+
+        let cmd = if env_prefix.is_empty() {
+            format!("{binary} {args}")
+        } else {
+            format!("{env_prefix} {binary} {args}")
         };
 
         let mut cmd = Command::new(shell);
