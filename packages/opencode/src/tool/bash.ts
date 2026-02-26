@@ -13,6 +13,7 @@ import { Filesystem } from "@/util/filesystem"
 import { fileURLToPath } from "url"
 import { Flag } from "@/flag/flag.ts"
 import { Shell } from "@/shell/shell"
+import { TerminalControl } from "@/terminal/control"
 
 import { BashArity } from "@/permission/arity"
 import { Truncate } from "./truncation"
@@ -169,16 +170,59 @@ export const BashTool = Tool.define("bash", async () => {
         { cwd, sessionID: ctx.sessionID, callID: ctx.callID },
         { env: {} },
       )
-      const proc = spawn(params.command, {
-        shell,
-        cwd,
-        env: {
-          ...process.env,
-          ...shellEnv.env,
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-        detached: process.platform !== "win32",
-      })
+
+      const commandLower = params.command.toLowerCase()
+      const mayNeedInput =
+        commandLower.includes("git commit") ||
+        commandLower.includes("git tag") ||
+        commandLower.includes("git merge") ||
+        commandLower.includes("git rebase") ||
+        commandLower.includes("ssh ") ||
+        commandLower.includes("scp ") ||
+        commandLower.startsWith(" gpg") ||
+        commandLower.startsWith("gpg ")
+
+      const spawnEnv: Record<string, string> = {
+        ...process.env,
+        ...shellEnv.env,
+      } as Record<string, string>
+
+      if (mayNeedInput) {
+        const ttyPath = await $`tty`
+          .quiet()
+          .nothrow()
+          .text()
+          .then((x: string) => x.trim())
+        if (ttyPath && !ttyPath.includes("not a tty")) {
+          spawnEnv.GPG_TTY = ttyPath
+        }
+      }
+
+      let suspendToken: string | undefined
+      if (mayNeedInput) {
+        suspendToken = await TerminalControl.suspend({
+          sessionID: ctx.sessionID,
+          callID: ctx.callID,
+          reason: "bash:interactive",
+        })
+        log.info("bash: TUI suspended for interactive command", { command: params.command, token: suspendToken })
+      }
+
+      let proc: ReturnType<typeof spawn>
+      try {
+        proc = spawn(params.command, {
+          shell,
+          cwd,
+          env: spawnEnv,
+          stdio: mayNeedInput ? "inherit" : ["ignore", "pipe", "pipe"],
+          detached: process.platform !== "win32" && !mayNeedInput,
+        })
+      } catch (error) {
+        if (suspendToken) {
+          await TerminalControl.resume(suspendToken)
+        }
+        throw error
+      }
 
       let output = ""
 
@@ -194,15 +238,16 @@ export const BashTool = Tool.define("bash", async () => {
         output += chunk.toString()
         ctx.metadata({
           metadata: {
-            // truncate the metadata to avoid GIANT blobs of data (has nothing to do w/ what agent can access)
             output: output.length > MAX_METADATA_LENGTH ? output.slice(0, MAX_METADATA_LENGTH) + "\n\n..." : output,
             description: params.description,
           },
         })
       }
 
-      proc.stdout?.on("data", append)
-      proc.stderr?.on("data", append)
+      if (!mayNeedInput) {
+        proc.stdout?.on("data", append)
+        proc.stderr?.on("data", append)
+      }
 
       let timedOut = false
       let aborted = false
@@ -227,24 +272,31 @@ export const BashTool = Tool.define("bash", async () => {
         void kill()
       }, timeout + 100)
 
-      await new Promise<void>((resolve, reject) => {
-        const cleanup = () => {
-          clearTimeout(timeoutTimer)
-          ctx.abort.removeEventListener("abort", abortHandler)
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const cleanup = () => {
+            clearTimeout(timeoutTimer)
+            ctx.abort.removeEventListener("abort", abortHandler)
+          }
+
+          proc.once("exit", () => {
+            exited = true
+            cleanup()
+            resolve()
+          })
+
+          proc.once("error", (error) => {
+            exited = true
+            cleanup()
+            reject(error)
+          })
+        })
+      } finally {
+        if (suspendToken) {
+          await TerminalControl.resume(suspendToken)
+          log.info("bash: TUI resumed", { token: suspendToken })
         }
-
-        proc.once("exit", () => {
-          exited = true
-          cleanup()
-          resolve()
-        })
-
-        proc.once("error", (error) => {
-          exited = true
-          cleanup()
-          reject(error)
-        })
-      })
+      }
 
       const resultMetadata: string[] = []
 

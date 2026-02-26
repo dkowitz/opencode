@@ -734,6 +734,29 @@ function App() {
     })
   })
 
+  sdk.event.on(TuiEvent.RendererSuspendRequest.type, async (evt) => {
+    renderer.suspend()
+    renderer.currentRenderBuffer.clear()
+    await sdk.client.tui.publish({
+      body: {
+        type: TuiEvent.RendererSuspendAck.type,
+        properties: { token: evt.properties.token },
+      },
+    })
+  })
+
+  sdk.event.on(TuiEvent.RendererResumeRequest.type, async (evt) => {
+    renderer.currentRenderBuffer.clear()
+    renderer.resume()
+    renderer.requestRender()
+    await sdk.client.tui.publish({
+      body: {
+        type: TuiEvent.RendererResumeAck.type,
+        properties: { token: evt.properties.token },
+      },
+    })
+  })
+
   return (
     <box
       width={dimensions().width}
