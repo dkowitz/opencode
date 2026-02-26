@@ -336,6 +336,17 @@ export namespace SessionProcessor {
                   currentText = undefined
                   break
 
+                case "file":
+                  await Session.updatePart({
+                    id: Identifier.ascending("part"),
+                    messageID: input.assistantMessage.id,
+                    sessionID: input.assistantMessage.sessionID,
+                    type: "file",
+                    mime: value.file.mediaType,
+                    url: `data:${value.file.mediaType};base64,${value.file.base64}`,
+                  })
+                  break
+
                 case "finish":
                   break
 
