@@ -13,7 +13,7 @@ import { useLanguage } from "@/context/language"
 import { useNotification } from "@/context/notification"
 import { ProjectIcon, SessionItem, type SessionItemProps } from "./sidebar-items"
 import { childMapByParent, displayName, sortedRootSessions } from "./helpers"
-import { projectSelected, projectTileActive } from "./sidebar-project-helpers"
+import { parentName, projectSelected, projectTileActive } from "./sidebar-project-helpers"
 
 export type ProjectSidebarContext = {
   currentDir: Accessor<string>
@@ -346,37 +346,42 @@ export const SortableProject = (props: {
   return (
     // @ts-ignore
     <div use:sortable classList={{ "opacity-30": sortable.isActiveDraggable }}>
-      <Show when={preview()} fallback={tile()}>
-        <HoverCard
-          open={open() && !menu()}
-          openDelay={0}
-          closeDelay={0}
-          placement="right-start"
-          gutter={6}
-          trigger={tile()}
-          onOpenChange={(value) => {
-            if (menu()) return
-            setOpen(value)
-            if (value) props.ctx.setHoverSession(undefined)
-          }}
-        >
-          <ProjectPreviewPanel
-            project={props.project}
-            mobile={props.mobile}
-            selected={selected}
-            workspaceEnabled={workspaceEnabled}
-            workspaces={workspaces}
-            label={label}
-            projectSessions={projectSessions}
-            projectChildren={projectChildren}
-            workspaceSessions={workspaceSessions}
-            workspaceChildren={workspaceChildren}
-            setOpen={setOpen}
-            ctx={props.ctx}
-            language={language}
-          />
-        </HoverCard>
-      </Show>
+      <div class="flex flex-col items-center">
+        <span class="text-[10px] leading-tight text-text-base text-center truncate w-10" title={parentName(props.project.worktree)}>
+          {parentName(props.project.worktree)}
+        </span>
+        <Show when={preview()} fallback={tile()}>
+          <HoverCard
+            open={open() && !menu()}
+            openDelay={0}
+            closeDelay={0}
+            placement="right-start"
+            gutter={6}
+            trigger={tile()}
+            onOpenChange={(value) => {
+              if (menu()) return
+              setOpen(value)
+              if (value) props.ctx.setHoverSession(undefined)
+            }}
+          >
+            <ProjectPreviewPanel
+              project={props.project}
+              mobile={props.mobile}
+              selected={selected}
+              workspaceEnabled={workspaceEnabled}
+              workspaces={workspaces}
+              label={label}
+              projectSessions={projectSessions}
+              projectChildren={projectChildren}
+              workspaceSessions={workspaceSessions}
+              workspaceChildren={workspaceChildren}
+              setOpen={setOpen}
+              ctx={props.ctx}
+              language={language}
+            />
+          </HoverCard>
+        </Show>
+      </div>
     </div>
   )
 }
