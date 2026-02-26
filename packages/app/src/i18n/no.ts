@@ -581,6 +581,8 @@ export const dict = {
   "sidebar.nav.projectsAndSessions": "Prosjekter og sesjoner",
   "sidebar.settings": "Innstillinger",
   "sidebar.help": "Hjelp",
+  "sidebar.project.pin": "Fest øverst",
+  "sidebar.project.unpin": "Løsne",
   "sidebar.workspaces.enable": "Aktiver arbeidsområder",
   "sidebar.workspaces.disable": "Deaktiver arbeidsområder",
   "sidebar.gettingStarted.title": "Kom i gang",
@@ -606,6 +608,10 @@ export const dict = {
   "settings.general.section.sounds": "Lydeffekter",
   "settings.general.section.feed": "Feed",
   "settings.general.section.display": "Skjerm",
+  "settings.general.section.desktop": "Skrivebord",
+
+  "settings.general.desktop.dynamicSort.title": "Dynamisk sidefeltssortering",
+  "settings.general.desktop.dynamicSort.description": "Flytt nylig aktive prosjekter til toppen",
 
   "settings.general.row.language.title": "Språk",
   "settings.general.row.language.description": "Endre visningsspråket for OpenCode",

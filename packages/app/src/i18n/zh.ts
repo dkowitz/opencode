@@ -572,6 +572,8 @@ export const dict = {
   "sidebar.nav.projectsAndSessions": "项目和会话",
   "sidebar.settings": "设置",
   "sidebar.help": "帮助",
+  "sidebar.project.pin": "置顶",
+  "sidebar.project.unpin": "取消置顶",
   "sidebar.workspaces.enable": "启用工作区",
   "sidebar.workspaces.disable": "禁用工作区",
   "sidebar.gettingStarted.title": "入门",
@@ -599,6 +601,11 @@ export const dict = {
   "settings.general.section.sounds": "音效",
   "settings.general.section.feed": "动态",
   "settings.general.section.display": "显示",
+  "settings.general.section.desktop": "桌面",
+
+  "settings.general.desktop.dynamicSort.title": "动态侧边栏排序",
+  "settings.general.desktop.dynamicSort.description": "将最近活跃的项目移至顶部",
+
   "settings.general.row.language.title": "语言",
   "settings.general.row.language.description": "更改 OpenCode 的显示语言",
   "settings.general.row.appearance.title": "外观",
