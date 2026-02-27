@@ -87,20 +87,25 @@ export namespace Config {
     for (const [key, value] of Object.entries(auth)) {
       if (value.type === "wellknown") {
         process.env[value.key] = value.token
-        log.debug("fetching remote config", { url: `${key}/.well-known/opencode` })
-        const response = await fetch(`${key}/.well-known/opencode`)
-        if (!response.ok) {
-          throw new Error(`failed to fetch remote config from ${key}: ${response.status}`)
+        const url = `${key}/.well-known/opencode`
+        const cached = path.join(Global.Path.cache, "wellknown", key.replaceAll(/[^a-zA-Z0-9.-]/g, "_") + ".json")
+        log.debug("fetching remote config", { url })
+        const response = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => undefined)
+        const fetched = response?.ok ? await response.json().catch(() => undefined) : undefined
+        if (fetched) await Filesystem.writeJson(cached, fetched)
+        if (!fetched) log.warn("failed to fetch remote config, trying cache", { url })
+        const wellknown = fetched ?? (await Filesystem.readJson(cached).catch(() => undefined))
+        if (!wellknown) {
+          log.warn("no cached remote config available", { url })
+          continue
         }
-        const wellknown = (await response.json()) as any
         const remoteConfig = wellknown.config ?? {}
-        // Add $schema to prevent load() from trying to write back to a non-existent file
         if (!remoteConfig.$schema) remoteConfig.$schema = "https://opencode.ai/config.json"
         result = mergeConfigConcatArrays(
           result,
           await load(JSON.stringify(remoteConfig), {
-            dir: path.dirname(`${key}/.well-known/opencode`),
-            source: `${key}/.well-known/opencode`,
+            dir: path.dirname(url),
+            source: url,
           }),
         )
         log.debug("loaded remote config from well-known", { url: key })
