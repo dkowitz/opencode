@@ -8,6 +8,7 @@ import { useLanguage } from "@/context/language"
 import { usePermission } from "@/context/permission"
 import { useSDK } from "@/context/sdk"
 import { useSync } from "@/context/sync"
+import { type SessionMode, type SessionQuestionKind, resolveQuestionKind, resolveSessionMode } from "./session-mode"
 import { sessionPermissionRequest, sessionQuestionRequest } from "./session-request-tree"
 
 export function createSessionComposerBlocked() {
@@ -23,8 +24,6 @@ export function createSessionComposerBlocked() {
   const questionRequest = createMemo(() => sessionQuestionRequest(sync.data.session, sync.data.question, params.id))
 
   return createMemo(() => {
-    const id = params.id
-    if (!id) return false
     return !!permissionRequest() || !!questionRequest()
   })
 }
@@ -47,16 +46,27 @@ export function createSessionComposerState() {
     })
   })
 
-  const blocked = createMemo(() => {
-    const id = params.id
-    if (!id) return false
-    return !!permissionRequest() || !!questionRequest()
-  })
+  const blocked = createSessionComposerBlocked()
 
   const todos = createMemo((): Todo[] => {
     const id = params.id
     if (!id) return []
     return globalSync.data.session_todo[id] ?? []
+  })
+
+  const activeMode = createMemo((): SessionMode => {
+    const id = params.id
+    if (!id) return "build"
+    return resolveSessionMode(sync.data.message[id])
+  })
+
+  const questionKind = createMemo((): SessionQuestionKind => {
+    const request = questionRequest()
+    if (!request?.tool) return "generic"
+    return resolveQuestionKind({
+      request,
+      parts: sync.data.part[request.tool.messageID],
+    })
   })
 
   const [store, setStore] = createStore({
@@ -163,6 +173,8 @@ export function createSessionComposerState() {
     permissionResponding,
     decide,
     todos,
+    activeMode,
+    questionKind,
     dock: () => store.dock,
     closing: () => store.closing,
     opening: () => store.opening,
