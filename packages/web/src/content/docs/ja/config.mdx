@@ -290,7 +290,7 @@ Amazon Bedrock は、AWS 固有の設定をサポートしています。
 - `endpoint` - VPC エンドポイントのカスタムエンドポイント URL。これは、AWS 固有の用語を使用した汎用 `baseURL` オプションのエイリアスです。両方を指定した場合は、`endpoint` が優先されます。
 
 :::note
-ベアラー トークン (`AWS_BEARER_TOKEN_BEDROCK` または `/connect`) は、プロファイルベースの認証より優先されます。詳細については、「認証優先順位](/docs/providers#authentication-precedence)」を参照してください。
+ベアラー トークン (`AWS_BEARER_TOKEN_BEDROCK` または `/connect`) は、他のすべての認証方法より優先されます。`/connect` 経由で保存された IAM 認証情報は AWS 認証チェーンに注入されます。詳細については、「認証優先順位](/docs/providers#authentication-precedence)」を参照してください。
 :::
 
 [Amazon Bedrock 設定 ](/docs/providers#amazon-bedrock) の詳細をご覧ください。

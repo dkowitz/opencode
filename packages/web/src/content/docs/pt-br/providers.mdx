@@ -130,6 +130,16 @@ Para usar o Amazon Bedrock com o opencode:
 
 2. **Configure a autenticação** usando um dos seguintes métodos:
 
+   ***
+
+   #### Comando /connect
+
+   Execute o comando `/connect`, selecione **Amazon Bedrock** e escolha uma das opções:
+   - **IAM credentials** — insira seu Access Key ID, Secret Access Key e região diretamente no OpenCode.
+   - **Environment variables** — veja quais variáveis de ambiente definir no seu perfil bash.
+
+   ***
+
    #### Variáveis de Ambiente (Início Rápido)
 
    Defina uma dessas variáveis de ambiente ao executar o opencode:
@@ -212,7 +222,8 @@ Para usar o Amazon Bedrock com o opencode:
 
    O Amazon Bedrock usa a seguinte prioridade de autenticação:
    1. **Bearer Token** - variável de ambiente `AWS_BEARER_TOKEN_BEDROCK` ou token do comando `/connect`
-   2. **Cadeia de Credenciais da AWS** - Perfil, chaves de acesso, credenciais compartilhadas, funções IAM, Tokens de Identidade da Web (EKS IRSA), metadados da instância
+   2. **IAM Credentials** - Armazenadas via `/connect` > credenciais IAM (injetadas na cadeia de credenciais)
+   3. **Cadeia de Credenciais da AWS** - Perfil, chaves de acesso, credenciais compartilhadas, funções IAM, Tokens de Identidade da Web (EKS IRSA), metadados da instância
 
    :::note
    Quando um token bearer é definido (via `/connect` ou `AWS_BEARER_TOKEN_BEDROCK`), ele tem precedência sobre todos os métodos de credenciais da AWS, incluindo perfis configurados.
