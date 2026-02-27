@@ -10,6 +10,7 @@ import PROMPT_GEMINI from "./prompt/gemini.txt"
 import PROMPT_CODEX from "./prompt/codex_header.txt"
 import PROMPT_TRINITY from "./prompt/trinity.txt"
 import type { Provider } from "@/provider/provider"
+import { MCP } from "../mcp"
 
 export namespace SystemPrompt {
   export function instructions() {
@@ -50,5 +51,30 @@ export namespace SystemPrompt {
         `</directories>`,
       ].join("\n"),
     ]
+  }
+
+  /**
+   * Get MCP server instructions for system prompt integration.
+   * Returns formatted instructions from all connected MCP servers.
+   */
+  export async function mcpInstructions(): Promise<string[]> {
+    try {
+      const [status, serverInstructions] = await Promise.all([MCP.status(), MCP.serverInstructions()])
+      const instructions: string[] = []
+
+      // Only include instructions from connected servers
+      for (const [serverName, serverStatus] of Object.entries(status)) {
+        if (serverStatus.status === "connected" && serverInstructions[serverName]) {
+          const instructionText = serverInstructions[serverName]
+          if (instructionText?.trim()) {
+            instructions.push(`<mcp-server name="${serverName}"><![CDATA[\n${instructionText}\n]]></mcp-server>`)
+          }
+        }
+      }
+
+      return instructions
+    } catch {
+      return []
+    }
   }
 }
