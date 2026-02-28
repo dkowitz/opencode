@@ -368,6 +368,41 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       disabled: !params.id || visibleUserMessages().length === 0,
       onSelect: () => dialog.show(() => <DialogFork />),
     }),
+    sessionCommand({
+      id: "session.pin",
+      get title() {
+        const last = visibleUserMessages().at(-1)
+        if (!last) return "Pin last message"
+        return last.pinned ? "Unpin last message" : "Pin last message"
+      },
+      get description() {
+        const last = visibleUserMessages().at(-1)
+        if (!last) return "Pin the last message to preserve it during compaction"
+        return last.pinned
+          ? "Unpin the last message to allow compaction"
+          : "Pin the last message to preserve it during compaction"
+      },
+      slash: "pin",
+      disabled: !params.id || visibleUserMessages().length === 0,
+      onSelect: async () => {
+        const sessionID = params.id
+        if (!sessionID) return
+        const last = visibleUserMessages().at(-1)
+        if (!last) return
+        const wasPinned = last.pinned
+        await sdk.client.session.message2.pin({
+          sessionID,
+          messageID: last.id,
+          pinned: !wasPinned,
+        })
+        showToast({
+          title: wasPinned ? "Message unpinned" : "Message pinned",
+          description: wasPinned
+            ? "Message will be subject to compaction"
+            : "Message will be preserved during compaction",
+        })
+      },
+    }),
   ])
 
   const shareCommands = createMemo(() => {

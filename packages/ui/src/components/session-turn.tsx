@@ -1,4 +1,10 @@
-import { AssistantMessage, type FileDiff, Message as MessageType, Part as PartType } from "@opencode-ai/sdk/v2/client"
+import {
+  AssistantMessage,
+  UserMessage,
+  type FileDiff,
+  Message as MessageType,
+  Part as PartType,
+} from "@opencode-ai/sdk/v2/client"
 import { useData } from "../context"
 import { useFileComponent } from "../context/file"
 
@@ -383,6 +389,9 @@ export function SessionTurn(
                       {(text) => <span data-slot="session-turn-thinking-heading">{text()}</span>}
                     </Show>
                   </div>
+                </Show>
+                <Show when={(msg() as UserMessage).pinned}>
+                  <span data-slot="session-turn-pinned-badge">Pinned</span>
                 </Show>
                 <Show when={edited() > 0 && !working()}>
                   <div data-slot="session-turn-diffs">
