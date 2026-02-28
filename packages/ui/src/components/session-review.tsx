@@ -165,6 +165,12 @@ export const SessionReview = (props: SessionReviewProps) => {
   const searchValue = createMemo(() => searchQuery().trim())
   const searchExpanded = createMemo(() => searchValue().length > 0)
 
+  createEffect(() => {
+    if (props.diffs.length === 0 && store.open.length > 0) {
+      setStore("open", [])
+    }
+  })
+
   const handleChange = (open: string[]) => {
     props.onOpenChange?.(open)
     if (props.open !== undefined) return
