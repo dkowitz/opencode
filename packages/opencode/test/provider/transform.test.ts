@@ -847,7 +847,7 @@ describe("ProviderTransform.message - empty image handling", () => {
   })
 })
 
-describe("ProviderTransform.message - anthropic empty content filtering", () => {
+describe("ProviderTransform.message - empty content filtering", () => {
   const anthropicModel = {
     id: "anthropic/claude-3-5-sonnet",
     providerID: "anthropic",
@@ -866,152 +866,157 @@ describe("ProviderTransform.message - anthropic empty content filtering", () => 
       output: { text: true, audio: false, image: false, video: false, pdf: false },
       interleaved: false,
     },
-    cost: {
-      input: 0.003,
-      output: 0.015,
-      cache: { read: 0.0003, write: 0.00375 },
-    },
-    limit: {
-      context: 200000,
-      output: 8192,
-    },
+    cost: { input: 0.003, output: 0.015, cache: { read: 0.0003, write: 0.00375 } },
+    limit: { context: 200000, output: 8192 },
     status: "active",
     options: {},
     headers: {},
   } as any
 
-  test("filters out messages with empty string content", () => {
-    const msgs = [
-      { role: "user", content: "Hello" },
-      { role: "assistant", content: "" },
-      { role: "user", content: "World" },
-    ] as any[]
+  const bedrockModel = {
+    ...anthropicModel,
+    id: "amazon-bedrock/anthropic.claude-sonnet-4",
+    providerID: "amazon-bedrock",
+    api: {
+      id: "anthropic.claude-sonnet-4",
+      url: "https://bedrock-runtime.us-east-1.amazonaws.com",
+      npm: "@ai-sdk/amazon-bedrock",
+    },
+    name: "Claude Sonnet 4 (Bedrock)",
+  } as any
 
-    const result = ProviderTransform.message(msgs, anthropicModel, {})
+  for (const [label, model] of [
+    ["anthropic", anthropicModel],
+    ["bedrock", bedrockModel],
+  ] as [string, any][]) {
+    describe(label, () => {
+      test("filters out messages with empty string content", () => {
+        const msgs = [
+          { role: "user", content: "Hello" },
+          { role: "assistant", content: "" },
+          { role: "user", content: "World" },
+        ] as any[]
 
-    expect(result).toHaveLength(2)
-    expect(result[0].content).toBe("Hello")
-    expect(result[1].content).toBe("World")
-  })
+        const result = ProviderTransform.message(msgs, model, {})
 
-  test("filters out empty text parts from array content", () => {
-    const msgs = [
-      {
-        role: "assistant",
-        content: [
-          { type: "text", text: "" },
-          { type: "text", text: "Hello" },
-          { type: "text", text: "" },
-        ],
-      },
-    ] as any[]
+        expect(result).toHaveLength(2)
+        expect(result[0].content).toBe("Hello")
+        expect(result[1].content).toBe("World")
+      })
 
-    const result = ProviderTransform.message(msgs, anthropicModel, {})
+      test("filters out empty text parts from array content", () => {
+        const msgs = [
+          {
+            role: "assistant",
+            content: [
+              { type: "text", text: "" },
+              { type: "text", text: "Hello" },
+              { type: "text", text: "" },
+            ],
+          },
+        ] as any[]
 
-    expect(result).toHaveLength(1)
-    expect(result[0].content).toHaveLength(1)
-    expect(result[0].content[0]).toEqual({ type: "text", text: "Hello" })
-  })
+        const result = ProviderTransform.message(msgs, model, {})
 
-  test("filters out empty reasoning parts from array content", () => {
-    const msgs = [
-      {
-        role: "assistant",
-        content: [
-          { type: "reasoning", text: "" },
-          { type: "text", text: "Answer" },
-          { type: "reasoning", text: "" },
-        ],
-      },
-    ] as any[]
+        expect(result).toHaveLength(1)
+        expect(result[0].content).toHaveLength(1)
+        expect(result[0].content[0]).toEqual({ type: "text", text: "Hello" })
+      })
 
-    const result = ProviderTransform.message(msgs, anthropicModel, {})
+      test("filters out empty reasoning parts from array content", () => {
+        const msgs = [
+          {
+            role: "assistant",
+            content: [
+              { type: "reasoning", text: "" },
+              { type: "text", text: "Answer" },
+              { type: "reasoning", text: "" },
+            ],
+          },
+        ] as any[]
 
-    expect(result).toHaveLength(1)
-    expect(result[0].content).toHaveLength(1)
-    expect(result[0].content[0]).toEqual({ type: "text", text: "Answer" })
-  })
+        const result = ProviderTransform.message(msgs, model, {})
 
-  test("removes entire message when all parts are empty", () => {
-    const msgs = [
-      { role: "user", content: "Hello" },
-      {
-        role: "assistant",
-        content: [
-          { type: "text", text: "" },
-          { type: "reasoning", text: "" },
-        ],
-      },
-      { role: "user", content: "World" },
-    ] as any[]
+        expect(result).toHaveLength(1)
+        expect(result[0].content).toHaveLength(1)
+        expect(result[0].content[0]).toEqual({ type: "text", text: "Answer" })
+      })
 
-    const result = ProviderTransform.message(msgs, anthropicModel, {})
+      test("removes entire message when all parts are empty", () => {
+        const msgs = [
+          { role: "user", content: "Hello" },
+          {
+            role: "assistant",
+            content: [
+              { type: "text", text: "" },
+              { type: "reasoning", text: "" },
+            ],
+          },
+          { role: "user", content: "World" },
+        ] as any[]
 
-    expect(result).toHaveLength(2)
-    expect(result[0].content).toBe("Hello")
-    expect(result[1].content).toBe("World")
-  })
+        const result = ProviderTransform.message(msgs, model, {})
 
-  test("keeps non-text/reasoning parts even if text parts are empty", () => {
-    const msgs = [
-      {
-        role: "assistant",
-        content: [
-          { type: "text", text: "" },
-          { type: "tool-call", toolCallId: "123", toolName: "bash", input: { command: "ls" } },
-        ],
-      },
-    ] as any[]
+        expect(result).toHaveLength(2)
+        expect(result[0].content).toBe("Hello")
+        expect(result[1].content).toBe("World")
+      })
 
-    const result = ProviderTransform.message(msgs, anthropicModel, {})
+      test("keeps non-text/reasoning parts even if text parts are empty", () => {
+        const msgs = [
+          {
+            role: "assistant",
+            content: [
+              { type: "text", text: "" },
+              { type: "tool-call", toolCallId: "123", toolName: "bash", input: { command: "ls" } },
+            ],
+          },
+        ] as any[]
 
-    expect(result).toHaveLength(1)
-    expect(result[0].content).toHaveLength(1)
-    expect(result[0].content[0]).toEqual({
-      type: "tool-call",
-      toolCallId: "123",
-      toolName: "bash",
-      input: { command: "ls" },
+        const result = ProviderTransform.message(msgs, model, {})
+
+        expect(result).toHaveLength(1)
+        expect(result[0].content).toHaveLength(1)
+        expect(result[0].content[0]).toEqual({
+          type: "tool-call",
+          toolCallId: "123",
+          toolName: "bash",
+          input: { command: "ls" },
+        })
+      })
+
+      test("keeps messages with valid text alongside empty parts", () => {
+        const msgs = [
+          {
+            role: "assistant",
+            content: [
+              { type: "reasoning", text: "Thinking..." },
+              { type: "text", text: "" },
+              { type: "text", text: "Result" },
+            ],
+          },
+        ] as any[]
+
+        const result = ProviderTransform.message(msgs, model, {})
+
+        expect(result).toHaveLength(1)
+        expect(result[0].content).toHaveLength(2)
+        expect(result[0].content[0]).toEqual({ type: "reasoning", text: "Thinking..." })
+        expect(result[0].content[1]).toEqual({ type: "text", text: "Result" })
+      })
     })
-  })
-
-  test("keeps messages with valid text alongside empty parts", () => {
-    const msgs = [
-      {
-        role: "assistant",
-        content: [
-          { type: "reasoning", text: "Thinking..." },
-          { type: "text", text: "" },
-          { type: "text", text: "Result" },
-        ],
-      },
-    ] as any[]
-
-    const result = ProviderTransform.message(msgs, anthropicModel, {})
-
-    expect(result).toHaveLength(1)
-    expect(result[0].content).toHaveLength(2)
-    expect(result[0].content[0]).toEqual({ type: "reasoning", text: "Thinking..." })
-    expect(result[0].content[1]).toEqual({ type: "text", text: "Result" })
-  })
+  }
 
   test("does not filter for non-anthropic providers", () => {
     const openaiModel = {
       ...anthropicModel,
       providerID: "openai",
-      api: {
-        id: "gpt-4",
-        url: "https://api.openai.com",
-        npm: "@ai-sdk/openai",
-      },
+      api: { id: "gpt-4", url: "https://api.openai.com", npm: "@ai-sdk/openai" },
     }
 
     const msgs = [
       { role: "assistant", content: "" },
-      {
-        role: "assistant",
-        content: [{ type: "text", text: "" }],
-      },
+      { role: "assistant", content: [{ type: "text", text: "" }] },
     ] as any[]
 
     const result = ProviderTransform.message(msgs, openaiModel, {})
@@ -1019,6 +1024,83 @@ describe("ProviderTransform.message - anthropic empty content filtering", () => 
     expect(result).toHaveLength(2)
     expect(result[0].content).toBe("")
     expect(result[1].content).toHaveLength(1)
+  })
+})
+
+describe("ProviderTransform.message - interleaved reasoning filter drops empty messages", () => {
+  const interleavedModel = {
+    id: "amazon-bedrock/zai.glm-4.7",
+    providerID: "amazon-bedrock",
+    api: {
+      id: "zai.glm-4.7",
+      url: "https://bedrock-runtime.us-east-1.amazonaws.com",
+      npm: "@ai-sdk/amazon-bedrock",
+    },
+    name: "GLM 4.7",
+    capabilities: {
+      temperature: true,
+      reasoning: true,
+      attachment: false,
+      toolcall: true,
+      input: { text: true, audio: false, image: false, video: false, pdf: false },
+      output: { text: true, audio: false, image: false, video: false, pdf: false },
+      interleaved: { field: "reasoning_content" },
+    },
+    cost: { input: 0.45, output: 1.8, cache: { read: 0, write: 0 } },
+    limit: { context: 200000, output: 96000 },
+    status: "active",
+    options: {},
+    headers: {},
+  } as any
+
+  test("drops assistant message that has only reasoning parts", () => {
+    const msgs = [
+      { role: "user", content: "hello" },
+      {
+        role: "assistant",
+        content: [{ type: "reasoning", text: "Let me think about this..." }],
+      },
+      { role: "user", content: "go on" },
+    ] as any[]
+
+    const result = ProviderTransform.message(msgs, interleavedModel, {})
+
+    expect(result).toHaveLength(2)
+    expect(result[0].content).toBe("hello")
+    expect(result[1].content).toBe("go on")
+  })
+
+  test("keeps assistant message that has reasoning plus text, moves reasoning to providerOptions", () => {
+    const msgs = [
+      {
+        role: "assistant",
+        content: [
+          { type: "reasoning", text: "Thinking..." },
+          { type: "text", text: "Answer" },
+        ],
+      },
+    ] as any[]
+
+    const result = ProviderTransform.message(msgs, interleavedModel, {})
+
+    expect(result).toHaveLength(1)
+    expect(result[0].content).toHaveLength(1)
+    expect(result[0].content[0]).toEqual({ type: "text", text: "Answer" })
+    expect((result[0] as any).providerOptions?.openaiCompatible?.reasoning_content).toBe("Thinking...")
+  })
+
+  test("keeps assistant message with tool-call and no reasoning", () => {
+    const msgs = [
+      {
+        role: "assistant",
+        content: [{ type: "tool-call", toolCallId: "abc", toolName: "bash", input: {} }],
+      },
+    ] as any[]
+
+    const result = ProviderTransform.message(msgs, interleavedModel, {})
+
+    expect(result).toHaveLength(1)
+    expect(result[0].content).toHaveLength(1)
   })
 })
 
