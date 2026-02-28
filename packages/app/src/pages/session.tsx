@@ -31,6 +31,7 @@ import { SessionComposerRegion, createSessionComposerState } from "@/pages/sessi
 import { SessionMobileTabs } from "@/pages/session/session-mobile-tabs"
 import { SessionSidePanel } from "@/pages/session/session-side-panel"
 import { useSessionHashScroll } from "@/pages/session/use-session-hash-scroll"
+import { extractPromptFromParts } from "@/utils/prompt"
 
 export default function Page() {
   const layout = useLayout()
@@ -196,6 +197,7 @@ export default function Page() {
     },
   )
   const lastUserMessage = createMemo(() => visibleUserMessages().at(-1))
+  const status = createMemo(() => sync.data.session_status[params.id ?? ""])
 
   createEffect(
     on(
@@ -1100,6 +1102,33 @@ export default function Page() {
                     onRegisterMessage={scrollSpy.register}
                     onUnregisterMessage={scrollSpy.unregister}
                     lastUserMessageID={lastUserMessage()?.id}
+                    onRevert={async (messageID) => {
+                      const sessionID = params.id
+                      if (!sessionID) return
+                      if (status()?.type !== "idle") {
+                        await sdk.client.session.abort({ sessionID }).catch(() => {})
+                      }
+                      await sdk.client.session.revert({ sessionID, messageID })
+                      const parts = sync.data.part[messageID]
+                      if (parts) {
+                        const restored = extractPromptFromParts(parts, { directory: sdk.directory })
+                        prompt.set(restored)
+                      }
+                      const priorMessage = userMessages().findLast((x) => x.id < messageID)
+                      setActiveMessage(priorMessage)
+                    }}
+                    onFork={async (messageID) => {
+                      const sessionID = params.id
+                      if (!sessionID) return
+                      const parts = sync.data.part[messageID]
+                      const restored = extractPromptFromParts(parts, { directory: sdk.directory })
+                      const forked = await sdk.client.session.fork({ sessionID, messageID })
+                      if (!forked.data) return
+                      navigate(`/${base64Encode(sdk.directory)}/session/${forked.data.id}`)
+                      requestAnimationFrame(() => {
+                        prompt.set(restored)
+                      })
+                    }}
                   />
                 </Show>
               </Match>

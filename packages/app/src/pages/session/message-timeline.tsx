@@ -106,6 +106,8 @@ export function MessageTimeline(props: {
   onRegisterMessage: (el: HTMLDivElement, id: string) => void
   onUnregisterMessage: (id: string) => void
   lastUserMessageID?: string
+  onRevert?: (messageID: string) => void
+  onFork?: (messageID: string) => void
 }) {
   let touchGesture: number | undefined
 
@@ -605,6 +607,8 @@ export function MessageTimeline(props: {
                       showReasoningSummaries={settings.general.showReasoningSummaries()}
                       shellToolDefaultOpen={settings.general.shellToolPartsExpanded()}
                       editToolDefaultOpen={settings.general.editToolPartsExpanded()}
+                      onRevert={props.onRevert ? () => props.onRevert!(message.id) : undefined}
+                      onFork={props.onFork ? () => props.onFork!(message.id) : undefined}
                       classes={{
                         root: "min-w-0 w-full relative",
                         content: "flex flex-col justify-between !overflow-visible",
