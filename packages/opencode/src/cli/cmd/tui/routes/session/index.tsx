@@ -1323,6 +1323,14 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
     return props.message.time.completed - user.time.created
   })
 
+  const tokensPerSecond = createMemo(() => {
+    const d = duration()
+    if (!d) return 0
+    const output = props.message.tokens.output
+    if (!output) return 0
+    return Math.round(output / (d / 1000))
+  })
+
   return (
     <>
       <For each={props.parts}>
@@ -1372,6 +1380,9 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
               <span style={{ fg: theme.textMuted }}> · {props.message.modelID}</span>
               <Show when={duration()}>
                 <span style={{ fg: theme.textMuted }}> · {Locale.duration(duration())}</span>
+              </Show>
+              <Show when={tokensPerSecond()}>
+                <span style={{ fg: theme.textMuted }}> · {tokensPerSecond()} token/s</span>
               </Show>
               <Show when={props.message.error?.name === "MessageAbortedError"}>
                 <span style={{ fg: theme.textMuted }}> · interrupted</span>
