@@ -59,6 +59,7 @@ export const dict = {
   "ui.sessionTurn.status.thinkingWithTopic": "思考 - {{topic}}",
   "ui.sessionTurn.status.gatheringThoughts": "正在整理思緒",
   "ui.sessionTurn.status.consideringNextSteps": "正在考慮下一步",
+  "ui.sessionTurn.status.working": "處理中",
 
   "ui.messagePart.questions.dismissed": "問題已略過",
   "ui.messagePart.context.read.one": "{{count}} 次讀取",
