@@ -32,7 +32,16 @@ export namespace Auth {
     })
     .meta({ ref: "WellKnownAuth" })
 
-  export const Info = z.discriminatedUnion("type", [Oauth, Api, WellKnown]).meta({ ref: "Auth" })
+  export const Aws = z
+    .object({
+      type: z.literal("aws"),
+      accessKeyId: z.string(),
+      secretAccessKey: z.string(),
+      region: z.string().optional(),
+    })
+    .meta({ ref: "AwsAuth" })
+
+  export const Info = z.discriminatedUnion("type", [Oauth, Api, WellKnown, Aws]).meta({ ref: "Auth" })
   export type Info = z.infer<typeof Info>
 
   const filepath = path.join(Global.Path.data, "auth.json")

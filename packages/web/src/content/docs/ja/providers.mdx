@@ -135,6 +135,16 @@ Amazon Bedrock で必要なモデルにアクセスできる必要がありま�
 
 2. **次のいずれかの方法を使用して認証を構成します**。
 
+   ***
+
+   #### /connect コマンド
+
+   `/connect` コマンドを実行し、**Amazon Bedrock** を選択してから、次のいずれかを選択します：
+   - **IAM credentials** — Access Key ID、Secret Access Key、リージョンを OpenCode に直接入力します。
+   - **環境変数** — シェルプロファイルに設定する環境変数を確認します。
+
+   ***
+
    #### 環境変数 (クイックスタート)
 
 opencode の実行中に次の環境変数のいずれかを設定します。
@@ -220,7 +230,8 @@ Bedrock の VPC エンドポイントを使用している場合:
 Amazon Bedrock は次の認証優先度を使用します。
 
 1.  **ベアラー トークン** - `AWS_BEARER_TOKEN_BEDROCK` 環境変数または `/connect` コマンドからのトークン
-2.  **AWS 認証情報チェーン** - プロファイル、アクセスキー、共有認証情報、IAM ロール、Web ID トークン (EKS IRSA)、インスタンスメタデータ
+2.  **IAM Credentials** - `/connect` > IAM 認証情報で保存（認証チェーンに注入）
+3.  **AWS 認証情報チェーン** - プロファイル、アクセスキー、共有認証情報、IAM ロール、Web ID トークン (EKS IRSA)、インスタンスメタデータ
 
 :::note
 ベアラー トークンが (`/connect` または `AWS_BEARER_TOKEN_BEDROCK` 経由で) 設定されると、設定されたプロファイルを含むすべての AWS 認証情報方法よりも優先されます。
