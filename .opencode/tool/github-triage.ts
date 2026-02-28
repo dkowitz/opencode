@@ -55,6 +55,14 @@ export default tool({
       .array(tool.schema.enum(["nix", "opentui", "perf", "web", "desktop", "zen", "docs", "windows", "core"]))
       .describe("The labels(s) to add to the issue")
       .default([]),
+    translated_title: tool.schema
+      .string()
+      .describe("English translation of the issue title, if the original is not in English")
+      .optional(),
+    translated_body: tool.schema
+      .string()
+      .describe("English translation of the issue body, if the original is not in English")
+      .optional(),
   },
   async execute(args) {
     const issue = getIssueNumber()
@@ -105,6 +113,22 @@ export default tool({
       body: JSON.stringify({ assignees: [assignee] }),
     })
     results.push(`Assigned @${assignee} to issue #${issue}`)
+
+    if (args.translated_title || args.translated_body) {
+      const parts: string[] = []
+      if (args.translated_title) {
+        parts.push(`**Translated title:** ${args.translated_title}`)
+      }
+      if (args.translated_body) {
+        parts.push(`**Translated body:**\n\n${args.translated_body}`)
+      }
+      const body = parts.join("\n\n---\n\n")
+      await githubFetch(`/repos/${owner}/${repo}/issues/${issue}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      })
+      results.push(`Posted translation comment on issue #${issue}`)
+    }
 
     if (labels.length > 0) {
       await githubFetch(`/repos/${owner}/${repo}/issues/${issue}/labels`, {
