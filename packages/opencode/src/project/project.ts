@@ -1,9 +1,9 @@
 import z from "zod"
 import { Filesystem } from "../util/filesystem"
 import path from "path"
-import { Database, eq } from "../storage/db"
+import { Database, eq, inArray, sql } from "../storage/db"
 import { ProjectTable } from "./project.sql"
-import { SessionTable } from "../session/session.sql"
+import { PermissionTable, SessionTable } from "../session/session.sql"
 import { Log } from "../util/log"
 import { Flag } from "@/flag/flag"
 import { work } from "../util/queue"
@@ -13,6 +13,7 @@ import { iife } from "@/util/iife"
 import { GlobalBus } from "@/bus/global"
 import { existsSync } from "fs"
 import { git } from "../util/git"
+import { EOL } from "os"
 import { Glob } from "../util/glob"
 
 export namespace Project {
@@ -66,6 +67,321 @@ export namespace Project {
 
   type Row = typeof ProjectTable.$inferSelect
 
+  function canonical(worktree: string) {
+    const projects = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.worktree, worktree)).all())
+    if (projects.length === 0) return
+    if (projects.length === 1) return projects[0]
+
+    // Prefer git-backed projects when present. Worktrees/sandboxes are a git feature and
+    // the split-brain project ID issue only occurs for git repos.
+    const gitProjects = projects.filter((p) => p.vcs === "git")
+    const pool = gitProjects.length ? gitProjects : projects
+
+    return Database.use((db) =>
+      pool
+        .map((p) => ({
+          p,
+          sessions:
+            db
+              .select({ count: sql<number>`count(*)` })
+              .from(SessionTable)
+              .where(eq(SessionTable.project_id, p.id))
+              .get()?.count ?? 0,
+        }))
+        .toSorted((a, b) => b.sessions - a.sessions || a.p.time_created - b.p.time_created)[0]?.p,
+    )
+  }
+
+  function duplicateWorktrees() {
+    return Database.use((db) =>
+      db
+        .select({ worktree: ProjectTable.worktree })
+        .from(ProjectTable)
+        .groupBy(ProjectTable.worktree)
+        // Only repair git-backed duplicates. Sandboxes/worktrees are a git feature.
+        .having(sql`sum(case when ${ProjectTable.vcs} = 'git' then 1 else 0 end) > 1`)
+        .all()
+        .map((x) => x.worktree),
+    )
+  }
+
+  function legacyWorktrees() {
+    return [
+      ...new Set(
+        Database.use((db) => db.select().from(ProjectTable).all())
+          .filter((p) => p.vcs === "git" && legacy(p.id))
+          .map((p) => p.worktree),
+      ),
+    ]
+  }
+
+  function cachePath(commonDir: string) {
+    return path.join(commonDir, "opencode")
+  }
+
+  function legacy(id: string) {
+    if (/^[0-9a-f]{40}$/i.test(id)) return id
+  }
+
+  function merge(existing: Info, dupes: Row[]) {
+    return {
+      name: existing.name ?? dupes.map((d) => d.name).find(Boolean) ?? undefined,
+      commands: existing.commands ?? dupes.map((d) => d.commands).find(Boolean) ?? undefined,
+      icon_url: existing.icon?.url ?? dupes.map((d) => d.icon_url).find(Boolean) ?? undefined,
+      icon_color: existing.icon?.color ?? dupes.map((d) => d.icon_color).find(Boolean) ?? undefined,
+      sandboxes: [...new Set([...existing.sandboxes, ...dupes.flatMap((d) => d.sandboxes)])],
+    }
+  }
+
+  async function commonDir(worktree: string) {
+    if (!Bun.which("git")) return
+    const common = await git(["rev-parse", "--git-common-dir"], { cwd: worktree })
+      .then((result) => result.text().trim())
+      .catch(() => undefined)
+    if (!common) return
+    return gitpath(worktree, common)
+  }
+
+  function writeCache(commonDir: string, id: string) {
+    void Bun.file(cachePath(commonDir))
+      .write(id)
+      .catch(() => undefined)
+  }
+
+  type PermData = (typeof PermissionTable.$inferInsert)["data"]
+
+  function moveSessionsByProject(db: Database.TxOrDb, from: string[], to: string) {
+    db.update(SessionTable)
+      .set({ project_id: to })
+      .where(inArray(SessionTable.project_id, from))
+      .run()
+  }
+
+  function moveSessionsById(db: Database.TxOrDb, ids: string[], to: string) {
+    db.update(SessionTable)
+      .set({ project_id: to })
+      .where(inArray(SessionTable.id, ids))
+      .run()
+  }
+
+  function ensurePermission(
+    db: Database.TxOrDb,
+    input: {
+      target: string
+      now: number
+      data?: PermData
+      sources?: string[]
+    },
+  ) {
+    const existing = db.select().from(PermissionTable).where(eq(PermissionTable.project_id, input.target)).get()
+    if (existing) return
+    const source = input.data
+      ? { data: input.data }
+      : input.sources
+        ? db.select().from(PermissionTable).where(inArray(PermissionTable.project_id, input.sources)).get()
+        : undefined
+    if (!source) return
+    db.insert(PermissionTable)
+      .values({
+        project_id: input.target,
+        data: source.data,
+        time_created: input.now,
+        time_updated: input.now,
+      })
+      .run()
+  }
+
+  function deletePermissions(db: Database.TxOrDb, ids: string[]) {
+    db.delete(PermissionTable)
+      .where(inArray(PermissionTable.project_id, ids))
+      .run()
+  }
+
+  function deleteProjects(db: Database.TxOrDb, ids: string[]) {
+    db.delete(ProjectTable)
+      .where(inArray(ProjectTable.id, ids))
+      .run()
+  }
+
+  // One-time migration for legacy git project IDs.
+  //
+  // Historical behavior: git projects used a root commit hash as the project id. That is stable
+  // across git worktrees, but it *collides across separate clones* of the same repo (same history),
+  // causing the UI to treat two clones as the same project.
+  //
+  // Current behavior: git projects use a per-clone UUID cached in the git *common* dir.
+  // - worktrees share the same common dir → same UUID
+  // - separate clones have different common dirs → different UUIDs
+  //
+  // IMPORTANT: All DB repairs/migrations are centralized in repairAll(); fromDirectory() must be
+  // side-effect free with respect to the database.
+  async function repairLegacy(worktree: string) {
+    const projects = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.worktree, worktree)).all()).filter(
+      (p) => p.vcs === "git",
+    )
+    const olds = projects.map((p) => p.id).filter((x): x is string => !!legacy(x))
+    if (olds.length === 0) return
+
+    const sessions = Database.use((db) =>
+      db
+        .select({ id: SessionTable.id, directory: SessionTable.directory })
+        .from(SessionTable)
+        .where(inArray(SessionTable.project_id, olds))
+        .all(),
+    )
+    if (sessions.length === 0) return
+
+    const src = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.id, olds[0]!)).get())
+    const perm = Database.use((db) => db.select().from(PermissionTable).where(eq(PermissionTable.project_id, olds[0]!)).get())
+
+    const dirs = [...new Set(sessions.map((s) => s.directory))]
+    const groups = new Map<string, { dirs: Set<string>; tops: Set<string> }>()
+    for (const dir of dirs) {
+      if (!existsSync(dir)) continue
+
+      const top = await git(["rev-parse", "--show-toplevel"], { cwd: dir })
+        .then((result) => gitpath(dir, result.text()))
+        .catch(() => dir)
+
+      const common = await commonDir(top)
+      if (!common) continue
+
+      const root = path.dirname(common)
+      const group = groups.get(root)
+      if (group) {
+        group.dirs.add(dir)
+        group.tops.add(top)
+      } else {
+        groups.set(root, { dirs: new Set([dir]), tops: new Set([top]) })
+      }
+    }
+
+    for (const [root, group] of groups) {
+      const common = await commonDir(root)
+      if (!common) continue
+
+      const cached = await Bun.file(cachePath(common))
+        .text()
+        .then((x) => x.trim())
+        .catch(() => undefined)
+
+      const canon = canonical(root)
+      const fixed = canon?.vcs === "git" && !legacy(canon.id) ? canon.id : undefined
+
+      let id = fixed ?? (cached && !legacy(cached) ? cached : crypto.randomUUID())
+      for (let i = 0; i < 3; i++) {
+        const row = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.id, id)).get())
+        if (!row || row.worktree === root) break
+        id = crypto.randomUUID()
+      }
+      if (id !== cached) writeCache(common, id)
+
+      const ids = sessions.filter((s) => group.dirs.has(s.directory)).map((s) => s.id)
+      if (ids.length === 0) continue
+
+      Database.transaction((db) => {
+        const now = Date.now()
+
+        const target = db.select().from(ProjectTable).where(eq(ProjectTable.id, id)).get()
+        if (!target) {
+          db.insert(ProjectTable)
+            .values({
+              id,
+              worktree: root,
+              vcs: "git",
+              name: src?.name,
+              icon_url: src?.icon_url,
+              icon_color: src?.icon_color,
+              sandboxes: [...new Set([root, ...group.tops])],
+              commands: src?.commands,
+              time_created: src?.time_created ?? now,
+              time_updated: now,
+              time_initialized: src?.time_initialized,
+            })
+            .run()
+        }
+
+        moveSessionsById(db, ids, id)
+
+        if (perm) ensurePermission(db, { target: id, now, data: perm.data })
+      })
+    }
+
+    const remaining = Database.use((db) =>
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(SessionTable)
+        .where(inArray(SessionTable.project_id, olds))
+        .get()?.count,
+    )
+
+    if ((remaining ?? 0) === 0) {
+      Database.transaction((db) => {
+        deletePermissions(db, olds)
+        deleteProjects(db, olds)
+      })
+    }
+  }
+
+  async function repairWorktree(worktree: string) {
+    const row = canonical(worktree)
+    if (!row) return
+    if (row.vcs !== "git") return
+
+    const projects = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.worktree, worktree)).all())
+    const gitProjects = projects.filter((p) => p.vcs === "git")
+    if (gitProjects.length <= 1) return
+    const dupes = gitProjects.filter((p) => p.id !== row.id)
+    if (dupes.length === 0) return
+
+    const meta = merge(fromRow(row), dupes)
+    Database.transaction((db) => {
+      const ids = dupes.map((d) => d.id)
+      const now = Date.now()
+
+      moveSessionsByProject(db, ids, row.id)
+      ensurePermission(db, { target: row.id, now, sources: ids })
+      deletePermissions(db, ids)
+
+      db.update(ProjectTable)
+        .set({
+          name: meta.name,
+          icon_url: meta.icon_url,
+          icon_color: meta.icon_color,
+          commands: meta.commands,
+          sandboxes: meta.sandboxes,
+          time_updated: now,
+        })
+        .where(eq(ProjectTable.id, row.id))
+        .run()
+
+      deleteProjects(db, ids)
+    })
+
+    const common = await commonDir(worktree)
+    if (common) writeCache(common, row.id)
+  }
+
+  export async function repairAll() {
+    // Repairs performed:
+    // 1) migrate legacy git project ids (root-commit hashes) to per-clone UUIDs
+    // 2) merge duplicate git project rows for the same worktree (split-brain worktree ids)
+    const worktrees = [...new Set([...duplicateWorktrees(), ...legacyWorktrees()])]
+    if (worktrees.length === 0) return
+
+    process.stderr.write(`Found projects needing repair. Creating DB backup...${EOL}`)
+    const backup = await Database.backup("project-repair")
+    process.stderr.write(`DB backup created at: ${backup}${EOL}`)
+
+    for (const worktree of worktrees) {
+      await repairLegacy(worktree)
+      await repairWorktree(worktree)
+    }
+    process.stderr.write(
+      `Project repair complete. To revert: stop opencode and restore ${backup} (and .bak-wal/.bak-shm if present).${EOL}`,
+    )
+  }
+
   export function fromRow(row: Row): Info {
     const icon =
       row.icon_url || row.icon_color
@@ -99,8 +415,9 @@ export namespace Project {
 
         const gitBinary = Bun.which("git")
 
-        // cached id calculation
-        let id = await Filesystem.readText(path.join(dotgit, "opencode"))
+        // cached id calculation (fallback for non-git environments)
+        let id = await Bun.file(path.join(dotgit, "opencode"))
+          .text()
           .then((x) => x.trim())
           .catch(() => undefined)
 
@@ -113,53 +430,20 @@ export namespace Project {
           }
         }
 
-        // generate id from root commit
-        if (!id) {
-          const roots = await git(["rev-list", "--max-parents=0", "--all"], {
-            cwd: sandbox,
-          })
-            .then(async (result) =>
-              (await result.text())
-                .split("\n")
-                .filter(Boolean)
-                .map((x) => x.trim())
-                .toSorted(),
-            )
-            .catch(() => undefined)
-
-          if (!roots) {
-            return {
-              id: "global",
-              worktree: sandbox,
-              sandbox: sandbox,
-              vcs: Info.shape.vcs.parse(Flag.OPENCODE_FAKE_VCS),
-            }
-          }
-
-          id = roots[0]
-          if (id) {
-            await Filesystem.write(path.join(dotgit, "opencode"), id).catch(() => undefined)
-          }
-        }
-
-        if (!id) {
-          return {
-            id: "global",
-            worktree: sandbox,
-            sandbox: sandbox,
-            vcs: "git",
-          }
-        }
-
+        // Resolve the worktree root for this directory.
+        // NOTE: This must happen before computing a project ID. In worktrees, `.git` can be
+        // per-worktree and `git rev-list ...` can observe different refs depending on cwd.
+        // Normalizing to the top-level and using the git common dir keeps the computed ID
+        // stable across all worktrees for the same repo.
         const top = await git(["rev-parse", "--show-toplevel"], {
           cwd: sandbox,
         })
-          .then(async (result) => gitpath(sandbox, await result.text()))
+          .then((result) => gitpath(sandbox, result.text()))
           .catch(() => undefined)
 
         if (!top) {
           return {
-            id,
+            id: id ?? "global",
             sandbox,
             worktree: sandbox,
             vcs: Info.shape.vcs.parse(Flag.OPENCODE_FAKE_VCS),
@@ -168,30 +452,70 @@ export namespace Project {
 
         sandbox = top
 
-        const worktree = await git(["rev-parse", "--git-common-dir"], {
+        // Resolve the git *common* dir so all worktrees share the same project ID cache.
+        const common = await git(["rev-parse", "--git-common-dir"], {
           cwd: sandbox,
         })
-          .then(async (result) => {
-            const common = gitpath(sandbox, await result.text())
-            // Avoid going to parent of sandbox when git-common-dir is empty.
-            return common === sandbox ? sandbox : path.dirname(common)
-          })
+          .then((result) => result.text().trim())
           .catch(() => undefined)
 
-        if (!worktree) {
+        if (!common) {
           return {
-            id,
+            id: id ?? "global",
             sandbox,
             worktree: sandbox,
-            vcs: Info.shape.vcs.parse(Flag.OPENCODE_FAKE_VCS),
+            vcs: "git",
+          }
+        }
+
+        const commonDir = gitpath(sandbox, common)
+        const worktree = path.dirname(commonDir)
+        const cacheFile = cachePath(commonDir)
+
+        const head = await git(["rev-parse", "--verify", "HEAD"], {
+          cwd: sandbox,
+          env: {
+            GIT_DIR: commonDir,
+            GIT_WORK_TREE: sandbox,
+          },
+        })
+
+        if (head.exitCode !== 0) {
+          return {
+            id: "global",
+            sandbox,
+            worktree,
+            vcs: "git",
+          }
+        }
+
+        const cached = await Bun.file(cacheFile)
+          .text()
+          .then((x) => x.trim())
+          .catch(() => undefined)
+
+        if (cached && !legacy(cached)) {
+          id = cached
+        } else {
+          id = crypto.randomUUID()
+          writeCache(commonDir, id)
+        }
+
+        if (!id) {
+          return {
+            id: "global",
+            sandbox,
+            worktree,
+            vcs: "git",
           }
         }
 
         return {
           id,
-          sandbox,
           worktree,
+          sandbox,
           vcs: "git",
+          cache: cacheFile,
         }
       }
 
@@ -203,11 +527,22 @@ export namespace Project {
       }
     })
 
-    const row = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.id, data.id)).get())
+    // If the DB already has a project row for this worktree, reuse it to keep existing
+    // sessions/icons/permissions compatible.
+    const canonicalRow = data.id === "global" ? undefined : canonical(data.worktree)
+
+    const id = legacy(canonicalRow?.id ?? "") ? data.id : (canonicalRow?.id ?? data.id)
+    if (id !== data.id && data.cache) {
+      void Bun.file(data.cache)
+        .write(id)
+        .catch(() => undefined)
+    }
+
+    const row = Database.use((db) => db.select().from(ProjectTable).where(eq(ProjectTable.id, id)).get())
     const existing = await iife(async () => {
       if (row) return fromRow(row)
       const fresh: Info = {
-        id: data.id,
+        id,
         worktree: data.worktree,
         vcs: data.vcs as Info["vcs"],
         sandboxes: [],
@@ -216,8 +551,8 @@ export namespace Project {
           updated: Date.now(),
         },
       }
-      if (data.id !== "global") {
-        await migrateFromGlobal(data.id, data.worktree)
+      if (id !== "global") {
+        await migrateFromGlobal(id, data.worktree)
       }
       return fresh
     })
