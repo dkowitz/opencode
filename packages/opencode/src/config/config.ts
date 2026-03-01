@@ -1287,10 +1287,39 @@ export namespace Config {
   }
 
   export async function update(config: Info) {
-    const filepath = path.join(Instance.directory, "config.json")
-    const existing = await loadFile(filepath)
-    await Filesystem.writeJson(filepath, mergeDeep(existing, config))
+    const filepath = projectConfigFile()
+    const before = await Filesystem.readText(filepath).catch((err: any) => {
+      if (err.code === "ENOENT") return "{}"
+      throw new JsonError({ path: filepath }, { cause: err })
+    })
+
+    const next = await (async () => {
+      if (!filepath.endsWith(".jsonc")) {
+        const existing = parseConfig(before, filepath)
+        const merged = mergeDeep(existing, config)
+        await Filesystem.writeJson(filepath, merged)
+        return merged
+      }
+
+      const updated = patchJsonc(before, config)
+      const merged = parseConfig(updated, filepath)
+      await Filesystem.write(filepath, updated)
+      return merged
+    })()
+
     await Instance.dispose()
+    return next
+  }
+
+  function projectConfigFile() {
+    const candidates = ["opencode.jsonc", "opencode.json"].map((file) =>
+      path.join(Instance.directory, file),
+    )
+    for (const file of candidates) {
+      if (existsSync(file)) return file
+    }
+    // Default to opencode.json (standard project config file name)
+    return path.join(Instance.directory, "opencode.json")
   }
 
   function globalConfigFile() {
