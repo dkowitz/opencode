@@ -558,6 +558,12 @@ export const dict = {
     "혼합 주사율 모니터가 있는 Linux에서는 네이티브 Wayland가 더 안정적일 수 있습니다.",
   "settings.general.row.releaseNotes.title": "릴리스 노트",
   "settings.general.row.releaseNotes.description": "업데이트 후 '새 소식' 팝업 표시",
+
+  "settings.general.section.input": "입력",
+  "settings.general.row.sendWithModEnter.title": "Ctrl+Enter로 보내기",
+  "settings.general.row.sendWithModEnter.description":
+    "Enter 대신 Ctrl+Enter(또는 Mac에서 Cmd+Enter)를 사용하여 메시지를 보냅니다",
+
   "settings.updates.row.startup.title": "시작 시 업데이트 확인",
   "settings.updates.row.startup.description": "OpenCode를 실행할 때 업데이트를 자동으로 확인합니다",
   "settings.updates.row.check.title": "업데이트 확인",

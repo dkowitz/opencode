@@ -565,6 +565,12 @@ export const dict = {
     "Sur Linux avec des moniteurs à taux de rafraîchissement mixte, Wayland natif peut être plus stable.",
   "settings.general.row.releaseNotes.title": "Notes de version",
   "settings.general.row.releaseNotes.description": 'Afficher des pop-ups "Quoi de neuf" après les mises à jour',
+
+  "settings.general.section.input": "Entrée",
+  "settings.general.row.sendWithModEnter.title": "Envoyer avec Ctrl+Entrée",
+  "settings.general.row.sendWithModEnter.description":
+    "Utilisez Ctrl+Entrée (ou Cmd+Entrée sur Mac) pour envoyer des messages au lieu de Entrée",
+
   "settings.updates.row.startup.title": "Vérifier les mises à jour au démarrage",
   "settings.updates.row.startup.description": "Vérifier automatiquement les mises à jour au lancement d'OpenCode",
   "settings.updates.row.check.title": "Vérifier les mises à jour",

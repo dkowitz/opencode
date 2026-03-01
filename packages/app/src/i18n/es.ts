@@ -631,6 +631,11 @@ export const dict = {
   "settings.general.row.releaseNotes.description":
     'Mostrar ventanas emergentes de "Novedades" después de las actualizaciones',
 
+  "settings.general.section.input": "Entrada",
+  "settings.general.row.sendWithModEnter.title": "Enviar con Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Usa Ctrl+Enter (o Cmd+Enter en Mac) para enviar mensajes en lugar de Enter",
+
   "settings.updates.row.startup.title": "Buscar actualizaciones al iniciar",
   "settings.updates.row.startup.description": "Buscar actualizaciones automáticamente cuando se inicia OpenCode",
   "settings.updates.row.check.title": "Buscar actualizaciones",

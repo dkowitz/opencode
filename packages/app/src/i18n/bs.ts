@@ -627,6 +627,11 @@ export const dict = {
   "settings.general.row.releaseNotes.title": "Bilješke o izdanju",
   "settings.general.row.releaseNotes.description": 'Prikaži iskačuće prozore "Šta je novo" nakon ažuriranja',
 
+  "settings.general.section.input": "Ulaz",
+  "settings.general.row.sendWithModEnter.title": "Pošalji sa Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Koristi Ctrl+Enter (ili Cmd+Enter na Macu) za slanje poruka umjesto Enter",
+
   "settings.updates.row.startup.title": "Provjeri ažuriranja pri pokretanju",
   "settings.updates.row.startup.description": "Automatski provjerava ažuriranja kada se OpenCode pokrene",
   "settings.updates.row.check.title": "Provjeri ažuriranja",

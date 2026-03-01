@@ -617,6 +617,10 @@ export const dict = {
   "settings.general.row.releaseNotes.title": "发行说明",
   "settings.general.row.releaseNotes.description": "更新后显示“新功能”弹窗",
 
+  "settings.general.section.input": "输入",
+  "settings.general.row.sendWithModEnter.title": "使用 Ctrl+Enter 发送",
+  "settings.general.row.sendWithModEnter.description": "使用 Ctrl+Enter（或 Mac 上的 Cmd+Enter）发送消息，而非 Enter",
+
   "settings.updates.row.startup.title": "启动时检查更新",
   "settings.updates.row.startup.description": "在 OpenCode 启动时自动检查更新",
   "settings.updates.row.check.title": "检查更新",

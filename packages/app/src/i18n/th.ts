@@ -620,6 +620,11 @@ export const dict = {
   "settings.general.row.releaseNotes.title": "บันทึกการอัปเดต",
   "settings.general.row.releaseNotes.description": "แสดงป๊อปอัพ What's New หลังจากอัปเดต",
 
+  "settings.general.section.input": "อินพุต",
+  "settings.general.row.sendWithModEnter.title": "ส่งด้วย Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "ใช้ Ctrl+Enter (หรือ Cmd+Enter บน Mac) เพื่อส่งข้อความแทน Enter",
+
   "settings.updates.row.startup.title": "ตรวจสอบการอัปเดตเมื่อเริ่มต้น",
   "settings.updates.row.startup.description": "ตรวจสอบการอัปเดตโดยอัตโนมัติเมื่อ OpenCode เปิดใช้งาน",
   "settings.updates.row.check.title": "ตรวจสอบการอัปเดต",

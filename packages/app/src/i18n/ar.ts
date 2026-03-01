@@ -553,6 +553,12 @@ export const dict = {
     "على Linux مع شاشات بمعدلات تحديث مختلطة، يمكن أن يكون Wayland الأصلي أكثر استقرارًا.",
   "settings.general.row.releaseNotes.title": "ملاحظات الإصدار",
   "settings.general.row.releaseNotes.description": 'عرض نوافذ "ما الجديد" المنبثقة بعد التحديثات',
+
+  "settings.general.section.input": "الإدخال",
+  "settings.general.row.sendWithModEnter.title": "إرسال باستخدام Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "استخدم Ctrl+Enter (أو Cmd+Enter على Mac) لإرسال الرسائل بدلاً من Enter",
+
   "settings.updates.row.startup.title": "التحقق من التحديثات عند بدء التشغيل",
   "settings.updates.row.startup.description": "التحقق تلقائيًا من التحديثات عند تشغيل OpenCode",
   "settings.updates.row.check.title": "التحقق من التحديثات",

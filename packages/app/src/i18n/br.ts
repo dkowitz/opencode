@@ -559,6 +559,12 @@ export const dict = {
     "No Linux com monitores de taxas de atualização mistas, Wayland nativo pode ser mais estável.",
   "settings.general.row.releaseNotes.title": "Notas da versão",
   "settings.general.row.releaseNotes.description": 'Mostrar pop-ups de "Novidades" após atualizações',
+
+  "settings.general.section.input": "Entrada",
+  "settings.general.row.sendWithModEnter.title": "Enviar com Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Use Ctrl+Enter (ou Cmd+Enter no Mac) para enviar mensagens em vez de Enter",
+
   "settings.updates.row.startup.title": "Verificar atualizações ao iniciar",
   "settings.updates.row.startup.description": "Verificar atualizações automaticamente quando o OpenCode iniciar",
   "settings.updates.row.check.title": "Verificar atualizações",

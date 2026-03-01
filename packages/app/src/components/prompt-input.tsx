@@ -35,6 +35,7 @@ import { useCommand } from "@/context/command"
 import { Persist, persisted } from "@/utils/persist"
 import { usePermission } from "@/context/permission"
 import { useLanguage } from "@/context/language"
+import { useSettings } from "@/context/settings"
 import { usePlatform } from "@/context/platform"
 import { createTextFragment, getCursorPosition, setCursorPosition, setRangeEdge } from "./prompt-input/editor-dom"
 import { createPromptAttachments, ACCEPTED_FILE_TYPES } from "./prompt-input/attachments"
@@ -108,6 +109,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   const permission = usePermission()
   const language = useLanguage()
   const platform = usePlatform()
+  const settings = useSettings()
   let editorRef!: HTMLDivElement
   let fileInputRef: HTMLInputElement | undefined
   let scrollRef!: HTMLDivElement
@@ -1120,7 +1122,17 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
 
     // Note: Shift+Enter is handled earlier, before IME check
     if (event.key === "Enter" && !event.shiftKey) {
-      handleSubmit(event)
+      const isMac = platform.os === "macos"
+      const sendWithModEnter = settings.general.sendWithModEnter()
+      const modPressed = isMac ? event.metaKey : event.ctrlKey
+
+      if (modPressed || !sendWithModEnter) {
+        handleSubmit(event)
+        return
+      }
+
+      addPart({ type: "text", content: "\n", start: 0, end: 0 })
+      event.preventDefault()
     }
   }
 

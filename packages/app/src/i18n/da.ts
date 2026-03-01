@@ -621,6 +621,11 @@ export const dict = {
   "settings.general.row.releaseNotes.title": "Udgivelsesnoter",
   "settings.general.row.releaseNotes.description": 'Vis "Hvad er nyt"-popups efter opdateringer',
 
+  "settings.general.section.input": "Input",
+  "settings.general.row.sendWithModEnter.title": "Send med Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Brug Ctrl+Enter (eller Cmd+Enter på Mac) til at sende beskeder i stedet for Enter",
+
   "settings.updates.row.startup.title": "Tjek for opdateringer ved opstart",
   "settings.updates.row.startup.description": "Tjek automatisk for opdateringer, når OpenCode starter",
   "settings.updates.row.check.title": "Tjek for opdateringer",

@@ -628,6 +628,11 @@ export const dict = {
   "settings.general.row.releaseNotes.title": "Примечания к выпуску",
   "settings.general.row.releaseNotes.description": 'Показывать всплывающие окна "Что нового" после обновлений',
 
+  "settings.general.section.input": "Ввод",
+  "settings.general.row.sendWithModEnter.title": "Отправлять с Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Используйте Ctrl+Enter (или Cmd+Enter на Mac) для отправки сообщений вместо Enter",
+
   "settings.updates.row.startup.title": "Проверять обновления при запуске",
   "settings.updates.row.startup.description": "Автоматически проверять обновления при запуске OpenCode",
   "settings.updates.row.check.title": "Проверить обновления",

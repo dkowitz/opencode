@@ -558,6 +558,12 @@ export const dict = {
     "Na Linuxie z monitorami o różnym odświeżaniu, natywny Wayland może być bardziej stabilny.",
   "settings.general.row.releaseNotes.title": "Informacje o wydaniu",
   "settings.general.row.releaseNotes.description": 'Pokazuj wyskakujące okna "Co nowego" po aktualizacjach',
+
+  "settings.general.section.input": "Wejście",
+  "settings.general.row.sendWithModEnter.title": "Wyślij za pomocą Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Użyj Ctrl+Enter (lub Cmd+Enter na Macu) do wysyłania wiadomości zamiast Enter",
+
   "settings.updates.row.startup.title": "Sprawdzaj aktualizacje przy uruchomieniu",
   "settings.updates.row.startup.description": "Automatycznie sprawdzaj aktualizacje podczas uruchamiania OpenCode",
   "settings.updates.row.check.title": "Sprawdź aktualizacje",

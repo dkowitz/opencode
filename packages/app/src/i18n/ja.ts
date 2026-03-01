@@ -557,6 +557,12 @@ export const dict = {
     "リフレッシュレートが混在するモニターを使用しているLinuxでは、ネイティブWaylandの方が安定する場合があります。",
   "settings.general.row.releaseNotes.title": "リリースノート",
   "settings.general.row.releaseNotes.description": "アップデート後に「新機能」ポップアップを表示",
+
+  "settings.general.section.input": "入力",
+  "settings.general.row.sendWithModEnter.title": "Ctrl+Enterで送信",
+  "settings.general.row.sendWithModEnter.description":
+    "Enterの代わりにCtrl+Enter（MacではCmd+Enter）を使用してメッセージを送信します",
+
   "settings.updates.row.startup.title": "起動時にアップデートを確認",
   "settings.updates.row.startup.description": "OpenCode の起動時に自動でアップデートを確認します",
   "settings.updates.row.check.title": "アップデートを確認",

@@ -651,6 +651,11 @@ export const dict = {
   "settings.general.row.releaseNotes.title": "Release notes",
   "settings.general.row.releaseNotes.description": "Show What's New popups after updates",
 
+  "settings.general.section.input": "Input",
+  "settings.general.row.sendWithModEnter.title": "Send with Ctrl+Enter",
+  "settings.general.row.sendWithModEnter.description":
+    "Use Ctrl+Enter (or Cmd+Enter on Mac) to send messages instead of Enter",
+
   "settings.updates.row.startup.title": "Check for updates on startup",
   "settings.updates.row.startup.description": "Automatically check for updates when OpenCode launches",
   "settings.updates.row.check.title": "Check for updates",

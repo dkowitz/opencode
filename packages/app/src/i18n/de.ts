@@ -568,6 +568,12 @@ export const dict = {
     "Unter Linux mit Monitoren unterschiedlicher Bildwiederholraten kann natives Wayland stabiler sein.",
   "settings.general.row.releaseNotes.title": "Versionshinweise",
   "settings.general.row.releaseNotes.description": '"Neuigkeiten"-Pop-ups nach Updates anzeigen',
+
+  "settings.general.section.input": "Eingabe",
+  "settings.general.row.sendWithModEnter.title": "Mit Strg+Eingabe senden",
+  "settings.general.row.sendWithModEnter.description":
+    "Verwenden Sie Strg+Eingabe (oder Cmd+Eingabe auf Mac), um Nachrichten zu senden, anstatt Eingabe",
+
   "settings.updates.row.startup.title": "Beim Start nach Updates suchen",
   "settings.updates.row.startup.description": "Beim Start von OpenCode automatisch nach Updates suchen",
   "settings.updates.row.check.title": "Nach Updates suchen",
