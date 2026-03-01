@@ -1,8 +1,9 @@
-import { createMemo, createSignal } from "solid-js"
+import { createMemo, createSignal, createEffect, on } from "solid-js"
 import { useLocal } from "@tui/context/local"
 import { useSync } from "@tui/context/sync"
+import { useKV } from "@tui/context/kv"
 import { map, pipe, flatMap, entries, filter, sortBy, take } from "remeda"
-import { DialogSelect } from "@tui/ui/dialog-select"
+import { DialogSelect, type DialogSelectRef } from "@tui/ui/dialog-select"
 import { useDialog } from "@tui/ui/dialog"
 import { createDialogProviderOptions, DialogProvider } from "./dialog-provider"
 import { useKeybind } from "../context/keybind"
@@ -20,7 +21,10 @@ export function DialogModel(props: { providerID?: string }) {
   const sync = useSync()
   const dialog = useDialog()
   const keybind = useKeybind()
+  const kv = useKV()
+  const [ref, setRef] = createSignal<DialogSelectRef<unknown>>()
   const [query, setQuery] = createSignal("")
+  const [showRecent, setShowRecent] = kv.signal("model_list_recents_visibility", true)
 
   const connected = useConnected()
   const providers = createDialogProviderOptions()
@@ -59,12 +63,14 @@ export function DialogModel(props: { providerID?: string }) {
     }
 
     const favoriteOptions = toOptions(favorites, "Favorites")
-    const recentOptions = toOptions(
-      recents.filter(
-        (item) => !favorites.some((fav) => fav.providerID === item.providerID && fav.modelID === item.modelID),
-      ),
-      "Recent",
-    )
+    const recentOptions = showRecent()
+      ? toOptions(
+          recents.filter(
+            (item) => !favorites.some((fav) => fav.providerID === item.providerID && fav.modelID === item.modelID),
+          ),
+          "Recent",
+        )
+      : []
 
     const providerOptions = pipe(
       sync.data.provider,
@@ -96,7 +102,10 @@ export function DialogModel(props: { providerID?: string }) {
             if (!showSections) return true
             if (favorites.some((item) => item.providerID === x.value.providerID && item.modelID === x.value.modelID))
               return false
-            if (recents.some((item) => item.providerID === x.value.providerID && item.modelID === x.value.modelID))
+            if (
+              recents.some((item) => item.providerID === x.value.providerID && item.modelID === x.value.modelID) &&
+              showRecent()
+            )
               return false
             return true
           }),
@@ -135,6 +144,12 @@ export function DialogModel(props: { providerID?: string }) {
 
   const title = createMemo(() => provider()?.name ?? "Select model")
 
+  createEffect(
+    on(showRecent, () => {
+      ref()?.scrollToCurrent()
+    }),
+  )
+
   return (
     <DialogSelect<ReturnType<typeof options>[number]["value"]>
       options={options()}
@@ -154,7 +169,16 @@ export function DialogModel(props: { providerID?: string }) {
             local.model.toggleFavorite(option.value as { providerID: string; modelID: string })
           },
         },
+        {
+          keybind: keybind.all.model_list_recent_toggle?.[0],
+          title: "Toggle recent",
+          disabled: !connected(),
+          onTrigger: () => {
+            setShowRecent((prev) => !prev)
+          },
+        },
       ]}
+      ref={setRef}
       onFilter={setQuery}
       flat={true}
       skipFilter={true}
