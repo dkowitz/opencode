@@ -436,6 +436,61 @@
     }
   }
 
+  &[data-variant="settings"][data-orientation="horizontal"] {
+    [data-slot="tabs-list"] {
+      height: auto;
+      padding: 12px;
+      gap: 4px;
+      flex-wrap: nowrap;
+      overflow-y: hidden;
+      align-items: center;
+      border-bottom: 1px solid var(--border-weak-base);
+      background-color: var(--background-base);
+
+      &::after {
+        display: none;
+      }
+    }
+
+    [data-slot="tabs-section-title"] {
+      display: none;
+    }
+
+    [data-slot="tabs-trigger-wrapper"] {
+      max-width: none;
+      height: 32px;
+      border: none;
+      border-radius: var(--radius-md);
+      background-color: transparent;
+
+      [data-slot="tabs-trigger"] {
+        border: none;
+        padding: 0 8px;
+        gap: 10px;
+        width: 100%;
+        height: 100%;
+      }
+
+      &:hover:not(:disabled) {
+        background-color: var(--surface-raised-base-hover);
+      }
+
+      &:has([data-slot="tabs-trigger"]:focus-visible) {
+        background-color: var(--surface-raised-base-hover);
+        box-shadow: var(--shadow-xs-border-focus);
+      }
+
+      &:has([data-selected]) {
+        background-color: var(--surface-raised-base-active);
+        color: var(--text-strong);
+      }
+    }
+
+    [data-slot="tabs-content"] {
+      background-color: var(--surface-raised-stronger-non-alpha);
+    }
+  }
+
   &[data-orientation="vertical"] {
     flex-direction: row;
 
