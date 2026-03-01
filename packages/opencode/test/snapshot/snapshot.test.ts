@@ -3,6 +3,7 @@ import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
 import { Snapshot } from "../../src/snapshot"
+import { Global } from "../../src/global"
 import { Instance } from "../../src/project/instance"
 import { Filesystem } from "../../src/util/filesystem"
 import { tmpdir } from "../fixture/fixture"
@@ -29,6 +30,18 @@ async function bootstrap() {
       }
     },
   })
+}
+
+async function writeLarge(file: string) {
+  await Bun.write(file, "")
+  await fs.truncate(file, 1024 * 1024 * 1024 + 1)
+}
+
+async function exists(file: string) {
+  return fs
+    .stat(file)
+    .then(() => true)
+    .catch(() => false)
 }
 
 test("tracks deleted files correctly", async () => {
@@ -188,6 +201,286 @@ test("large file handling", async () => {
       await Filesystem.write(`${tmp.path}/large.txt`, "x".repeat(1024 * 1024))
 
       expect((await Snapshot.patch(before!)).files).toContain(fwd(tmp.path, "large.txt"))
+    },
+  })
+})
+
+test("patch ignores files larger than snapshot threshold", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const big = `${tmp.path}/big.bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(big)
+      await Bun.write(small, "small")
+
+      const patch = await Snapshot.patch(before!)
+      expect(patch.files).toContain(fwd(tmp.path, "small.txt"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "big.bin"))
+      expect(await Bun.file(big).exists()).toBe(true)
+    },
+  })
+})
+
+test("patch ignores large files with spaces and leading dashes", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const spaced = `${tmp.path}/big file.bin`
+      const dashed = `${tmp.path}/-big.bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(spaced)
+      await writeLarge(dashed)
+      await Bun.write(small, "small")
+
+      const patch = await Snapshot.patch(before!)
+      expect(patch.files).toContain(fwd(tmp.path, "small.txt"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "big file.bin"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "-big.bin"))
+      expect(await Bun.file(spaced).exists()).toBe(true)
+      expect(await Bun.file(dashed).exists()).toBe(true)
+    },
+  })
+})
+
+test("patch ignores large files with gitignore metacharacters", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const hashed = `${tmp.path}/#big.bin`
+      const negated = `${tmp.path}/!big.bin`
+      const bracket = `${tmp.path}/big[1].bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(hashed)
+      await writeLarge(negated)
+      await writeLarge(bracket)
+      await Bun.write(small, "small")
+
+      const patch = await Snapshot.patch(before!)
+      expect(patch.files).toContain(fwd(tmp.path, "small.txt"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "#big.bin"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "!big.bin"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "big[1].bin"))
+      expect(await Bun.file(hashed).exists()).toBe(true)
+      expect(await Bun.file(negated).exists()).toBe(true)
+      expect(await Bun.file(bracket).exists()).toBe(true)
+    },
+  })
+})
+
+test("patch keeps symlink to large file", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const big = `${tmp.path}/big.bin`
+      const link = `${tmp.path}/big-link.bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(big)
+      await fs.symlink(big, link, "file")
+      await Bun.write(small, "small")
+
+      const patch = await Snapshot.patch(before!)
+      expect(patch.files).toContain(fwd(tmp.path, "big-link.bin"))
+      expect(patch.files).toContain(fwd(tmp.path, "small.txt"))
+      expect(patch.files).not.toContain(fwd(tmp.path, "big.bin"))
+      expect(await Bun.file(link).exists()).toBe(true)
+    },
+  })
+})
+
+test("diff ignores files larger than snapshot threshold", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const big = `${tmp.path}/big.bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(big)
+      await Bun.write(small, "small")
+
+      const diff = await Snapshot.diff(before!)
+      expect(diff).toContain("small.txt")
+      expect(diff).not.toContain("big.bin")
+      expect(await Bun.file(big).exists()).toBe(true)
+    },
+  })
+})
+
+test("diff ignores large files with gitignore metacharacters", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const hashed = `${tmp.path}/#big.bin`
+      const negated = `${tmp.path}/!big.bin`
+      const bracket = `${tmp.path}/big[1].bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(hashed)
+      await writeLarge(negated)
+      await writeLarge(bracket)
+      await Bun.write(small, "small")
+
+      const diff = await Snapshot.diff(before!)
+      expect(diff).toContain("small.txt")
+      expect(diff).not.toContain("#big.bin")
+      expect(diff).not.toContain("!big.bin")
+      expect(diff).not.toContain("big[1].bin")
+      expect(await Bun.file(hashed).exists()).toBe(true)
+      expect(await Bun.file(negated).exists()).toBe(true)
+      expect(await Bun.file(bracket).exists()).toBe(true)
+    },
+  })
+})
+
+test("diffFull ignores files larger than snapshot threshold", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const big = `${tmp.path}/big.bin`
+      const small = `${tmp.path}/small.txt`
+
+      await writeLarge(big)
+      await Bun.write(small, "small")
+
+      const after = await Snapshot.track()
+      expect(after).toBeTruthy()
+
+      const diffs = await Snapshot.diffFull(before!, after!)
+      expect(diffs.length).toBe(1)
+      expect(diffs[0].file).toBe("small.txt")
+      expect(await Bun.file(big).exists()).toBe(true)
+    },
+  })
+})
+
+test("patch handles large staged file sets without argv overflow", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      // Regression test for Windows CI failure (ENAMETOOLONG in uv_spawn) when
+      // snapshot staging passed thousands of paths as argv to `git add`/`git rm`.
+      // Keep this large enough to stress command length and validate
+      // `--pathspec-from-file` handling.
+      const dir =
+        process.platform === "win32"
+          ? path.join(tmp.path, "bulk")
+          : path.join(tmp.path, "bulk", "x".repeat(96), "y".repeat(96), "z".repeat(96))
+      await fs.mkdir(dir, { recursive: true })
+
+      const count = process.platform === "win32" ? 800 : 6000
+      const files = Array.from({ length: count }, (_, i) =>
+        path.join(dir, `${i.toString().padStart(4, "0")}-${"n".repeat(64)}.txt`),
+      )
+
+      const step = 200
+      for (let i = 0; i < files.length; i += step) {
+        await Promise.all(files.slice(i, i + step).map((file) => Bun.write(file, "x")))
+      }
+
+      const patch = await Snapshot.patch(before!)
+      expect(patch.files.length).toBe(files.length)
+      expect(patch.files).toContain(files[0]!.replaceAll("\\", "/"))
+      expect(patch.files).toContain(files[files.length - 1]!.replaceAll("\\", "/"))
+    },
+  })
+})
+
+test("cleanup keeps snapshot dir when no oversized objects are found", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      expect(await Snapshot.track()).toBeTruthy()
+      const git = path.join(Global.Path.data, "snapshot", Instance.project.id)
+      expect(await exists(git)).toBe(true)
+
+      const result = await Snapshot.cleanup()
+      expect(result.status).toBe("gc")
+
+      expect(await exists(git)).toBe(true)
+    },
+  })
+})
+
+test("cleanup continues with gc when oversized scan fails", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      expect(await Snapshot.track()).toBeTruthy()
+      const git = path.join(Global.Path.data, "snapshot", Instance.project.id)
+      expect(await exists(git)).toBe(true)
+
+      const result = await Snapshot.cleanup({
+        findOversized: async () => ({
+          failed: true,
+          count: 0,
+          sample: [],
+        }),
+      })
+      expect(result.status).toBe("gc")
+      expect(await exists(git)).toBe(true)
+    },
+  })
+})
+
+test("cleanup resets snapshot dir when oversized objects are detected", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      expect(await Snapshot.track()).toBeTruthy()
+      const git = path.join(Global.Path.data, "snapshot", Instance.project.id)
+      expect(await exists(git)).toBe(true)
+
+      const result = await Snapshot.cleanup({
+        findOversized: async () => ({
+          failed: false,
+          count: 1,
+          sample: ["1111111111111111111111111111111111111111:1073741825"],
+        }),
+      })
+      expect(result.status).toBe("reset")
+
+      expect(await exists(git)).toBe(false)
+      expect(await Snapshot.track()).toBeTruthy()
+      expect(await exists(git)).toBe(true)
     },
   })
 })
@@ -572,6 +865,70 @@ test("git info exclude keeps global excludes", async () => {
         if (prev) process.env.GIT_CONFIG_GLOBAL = prev
         else delete process.env.GIT_CONFIG_GLOBAL
       }
+    },
+  })
+})
+
+test("track configures snapshot git settings for existing snapshot repos", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const git = path.join(Global.Path.data, "snapshot", Instance.project.id)
+      const env = {
+        ...process.env,
+        GIT_DIR: git,
+        GIT_WORK_TREE: tmp.path,
+      }
+
+      await fs.mkdir(git, { recursive: true })
+      await $`git init`.env(env).quiet()
+      await $`git config core.autocrlf true`.env(env).quiet()
+      await $`git config --unset-all core.longpaths`.env(env).quiet().nothrow()
+      await $`git config --unset-all core.symlinks`.env(env).quiet().nothrow()
+      await $`git config --unset-all core.fsmonitor`.env(env).quiet().nothrow()
+      await $`git config --unset-all core.quotepath`.env(env).quiet().nothrow()
+
+      expect(await Snapshot.track()).toBeTruthy()
+
+      const keys = ["core.autocrlf", "core.longpaths", "core.symlinks", "core.fsmonitor", "core.quotepath"]
+      const values = await Promise.all(keys.map((key) => $`git config --get ${key}`.env(env).quiet().text()))
+      expect(values.map((x) => x.trim())).toEqual(["false", "true", "true", "false", "false"])
+    },
+  })
+})
+
+test("git info exclude keeps large-file excludes after source exclude sync", async () => {
+  await using tmp = await bootstrap()
+  await Instance.provide({
+    directory: tmp.path,
+    fn: async () => {
+      const before = await Snapshot.track()
+      expect(before).toBeTruthy()
+
+      const git = path.join(Global.Path.data, "snapshot", Instance.project.id)
+      const source = `${tmp.path}/.git/info/exclude`
+      const target = path.join(git, "info", "exclude")
+      const big = `${tmp.path}/large.bin`
+
+      await writeLarge(big)
+      const first = await Snapshot.patch(before!)
+      expect(first.files).not.toContain(big)
+
+      const targetBefore = await Bun.file(target).text()
+      expect(targetBefore).toContain("large.bin")
+
+      await $`rm ${big}`.quiet()
+      const sourceText = await Bun.file(source).text()
+      await Bun.write(source, `${sourceText.trimEnd()}\nmanual.tmp\n`)
+      await Bun.write(`${tmp.path}/normal.txt`, "normal content")
+
+      const next = await Snapshot.patch(before!)
+      expect(next.files).toContain(fwd(tmp.path, "normal.txt"))
+
+      const targetAfter = await Bun.file(target).text()
+      expect(targetAfter).toContain("large.bin")
+      expect(targetAfter).toContain("manual.tmp")
     },
   })
 })
