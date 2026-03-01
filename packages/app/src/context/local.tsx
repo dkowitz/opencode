@@ -206,6 +206,9 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
               configured: this.configured(),
             })
           },
+          effective() {
+            return this.current()
+          },
           list() {
             const m = current()
             if (!m) return []
