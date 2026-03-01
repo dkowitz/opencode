@@ -7,6 +7,7 @@ import {
   For,
   Match,
   on,
+  onMount,
   Show,
   Switch,
   useContext,
@@ -79,6 +80,7 @@ import { QuestionPrompt } from "./question"
 import { DialogExportOptions } from "../../ui/dialog-export-options"
 import { formatTranscript } from "../../util/transcript"
 import { UI } from "@/cli/ui.ts"
+import { useArgs } from "../../context/args.tsx"
 import { useTuiConfig } from "../../context/tui-config"
 
 addDefaultParsers(parsers.parsers)
@@ -111,6 +113,9 @@ function use() {
   if (!ctx) throw new Error("useContext must be used within a Session component")
   return ctx
 }
+
+// TODO: what is the best way to do this?
+let once = false
 
 export function Session() {
   const route = useRouteData("session")
@@ -226,6 +231,17 @@ export function Session() {
 
   let scroll: ScrollBoxRenderable
   let prompt: PromptRef
+  const args = useArgs()
+  onMount(() => {
+    if (once) return
+    const isSpecificSession = !!args.continue || !!args.sessionID
+    if (args.prompt && isSpecificSession) {
+      prompt.set({ input: args.prompt, parts: [] })
+      once = true
+      prompt.submit()
+    }
+  })
+  
   const keybind = useKeybind()
   const dialog = useDialog()
   const renderer = useRenderer()
