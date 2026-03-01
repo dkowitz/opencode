@@ -3,7 +3,7 @@
 import os from "os"
 import path from "path"
 import fs from "fs/promises"
-import { afterAll } from "bun:test"
+import { afterAll, beforeEach, afterEach } from "bun:test"
 
 // Set XDG env vars FIRST, before any src/ imports
 const dir = path.join(os.tmpdir(), "opencode-test-data-" + process.pid)
@@ -77,4 +77,28 @@ Log.init({
   print: false,
   dev: true,
   level: "DEBUG",
+})
+
+// Snapshot env vars for isolation
+let envSnapshot: Record<string, string | undefined>
+
+beforeEach(() => {
+  envSnapshot = { ...process.env }
+})
+
+afterEach(() => {
+  // Remove keys added during test
+  for (const key in process.env) {
+    if (!(key in envSnapshot)) {
+      delete process.env[key]
+    }
+  }
+  // Restore original values
+  for (const key in envSnapshot) {
+    if (envSnapshot[key] === undefined) {
+      delete process.env[key]
+    } else {
+      process.env[key] = envSnapshot[key]
+    }
+  }
 })

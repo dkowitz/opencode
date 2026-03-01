@@ -1,4 +1,5 @@
 import { Flag } from "@/flag/flag"
+
 import { lazy } from "@/util/lazy"
 import { Filesystem } from "@/util/filesystem"
 import path from "path"
@@ -46,7 +47,7 @@ export namespace Shell {
         const bash = path.join(git, "..", "..", "bin", "bash.exe")
         if (Filesystem.stat(bash)?.size) return bash
       }
-      return process.env.COMSPEC || "cmd.exe"
+      return process.env["COMSPEC"] || "cmd.exe"
     }
     if (process.platform === "darwin") return "/bin/zsh"
     const bash = Bun.which("bash")
@@ -55,13 +56,13 @@ export namespace Shell {
   }
 
   export const preferred = lazy(() => {
-    const s = process.env.SHELL
+    const s = process.env["SHELL"]
     if (s) return s
     return fallback()
   })
 
   export const acceptable = lazy(() => {
-    const s = process.env.SHELL
+    const s = process.env["SHELL"]
     if (s && !BLACKLIST.has(process.platform === "win32" ? path.win32.basename(s) : path.basename(s))) return s
     return fallback()
   })
