@@ -8417,6 +8417,9 @@
           "version": {
             "type": "string"
           },
+          "cost": {
+            "type": "number"
+          },
           "time": {
             "type": "object",
             "properties": {
@@ -10478,6 +10481,9 @@
           },
           "version": {
             "type": "string"
+          },
+          "cost": {
+            "type": "number"
           },
           "time": {
             "type": "object",
