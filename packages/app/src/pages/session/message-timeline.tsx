@@ -1,4 +1,4 @@
-import { For, createEffect, createMemo, on, onCleanup, Show, type JSX } from "solid-js"
+import { For, createEffect, createMemo, on, onCleanup, Show, startTransition, type JSX } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { useNavigate, useParams } from "@solidjs/router"
 import { Button } from "@opencode-ai/ui/button"
@@ -93,6 +93,7 @@ export function MessageTimeline(props: {
   hasScrollGesture: () => boolean
   isDesktop: boolean
   onScrollSpyScroll: () => void
+  onTurnBackfillScroll: () => void
   onAutoScrollInteraction: (event: MouseEvent) => void
   centered: boolean
   setContentRef: (el: HTMLDivElement) => void
@@ -127,6 +128,55 @@ export function MessageTimeline(props: {
   const titleValue = createMemo(() => info()?.title)
   const parentID = createMemo(() => info()?.parentID)
   const showHeader = createMemo(() => !!(titleValue() || parentID()))
+  const stageCfg = {
+    init: 3,
+    batch: 1,
+    max: 10,
+  }
+  // We only stage small deferred windows so first paint mounts quickly
+  // (few turns first, then grow to full initial window).
+  const stageView = createMemo(() => {
+    const list = props.renderedUserMessages
+    const total = list.length
+    const enabled = props.turnStart > 0 && total > stageCfg.init && total <= stageCfg.max
+    return {
+      list,
+      total,
+      enabled,
+      initial: enabled ? Math.min(total, stageCfg.init) : total,
+      head: total > 0 ? list[0].id : "",
+      tail: total > 0 ? list[total - 1].id : "",
+    }
+  })
+  // Use a bounded signature (count + endpoints), not all IDs.
+  const stageKey = createMemo(() => {
+    const view = stageView()
+    return `${sessionKey()}\n${props.turnStart}\n${view.total}\n${view.head}\n${view.tail}`
+  })
+  const [staging, setStaging] = createStore({
+    key: "",
+    count: 0,
+  })
+  const stagedCount = createMemo(() => {
+    const view = stageView()
+    if (!view.enabled) return view.total
+    if (staging.key !== stageKey()) return view.initial
+    if (staging.count <= view.initial) return view.initial
+    if (staging.count >= view.total) return view.total
+    return staging.count
+  })
+  const stagedUserMessages = createMemo(() => {
+    const list = stageView().list
+    const count = stagedCount()
+    if (count >= list.length) return list
+    return list.slice(Math.max(0, list.length - count))
+  })
+  let stageFrame: number | undefined
+  const cancelStage = () => {
+    if (stageFrame === undefined) return
+    cancelAnimationFrame(stageFrame)
+    stageFrame = undefined
+  }
 
   const [title, setTitle] = createStore({
     draft: "",
@@ -153,6 +203,54 @@ export function MessageTimeline(props: {
       { defer: true },
     ),
   )
+
+  createEffect(
+    on(
+      stageKey,
+      () => {
+        cancelStage()
+
+        const id = sessionID()
+        const view = stageView()
+        if (!id) {
+          setStaging({ key: "", count: view.total })
+          return
+        }
+
+        const key = stageKey()
+        if (!view.enabled) {
+          setStaging({ key, count: view.total })
+          return
+        }
+
+        let count = view.initial
+        setStaging({ key, count })
+
+        const step = () => {
+          if (staging.key !== key) {
+            stageFrame = undefined
+            return
+          }
+          count = Math.min(view.total, count + stageCfg.batch)
+          startTransition(() => {
+            setStaging("count", count)
+          })
+          if (count >= view.total) {
+            stageFrame = undefined
+            return
+          }
+          stageFrame = requestAnimationFrame(step)
+        }
+
+        stageFrame = requestAnimationFrame(step)
+      },
+      { defer: true },
+    ),
+  )
+
+  onCleanup(() => {
+    cancelStage()
+  })
 
   const openTitleEditor = () => {
     if (!sessionID()) return
@@ -393,6 +491,7 @@ export function MessageTimeline(props: {
           }}
           onScroll={(e) => {
             props.onScheduleScrollState(e.currentTarget)
+            props.onTurnBackfillScroll()
             if (!props.hasScrollGesture()) return
             props.onAutoScrollHandleScroll()
             props.onMarkScrollGesture(e.currentTarget)
@@ -552,9 +651,10 @@ export function MessageTimeline(props: {
                 </Button>
               </div>
             </Show>
-            <For each={props.renderedUserMessages}>
+            <For each={stagedUserMessages()}>
               {(message) => {
                 const comments = createMemo(() => messageComments(sync.data.part[message.id] ?? []))
+                const commentCount = createMemo(() => comments().length)
                 return (
                   <div
                     id={props.anchor(message.id)}
@@ -567,8 +667,9 @@ export function MessageTimeline(props: {
                       "min-w-0 w-full max-w-full": true,
                       "md:max-w-200 2xl:max-w-[1000px]": props.centered,
                     }}
+                    style={{ "content-visibility": "auto", "contain-intrinsic-size": "auto 500px" }}
                   >
-                    <Show when={comments().length > 0}>
+                    <Show when={commentCount() > 0}>
                       <div class="w-full px-4 md:px-5 pb-2">
                         <div class="ml-auto max-w-[82%] overflow-x-auto no-scrollbar">
                           <div class="flex w-max min-w-full justify-end gap-2">

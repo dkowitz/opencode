@@ -43,12 +43,11 @@ type OptimisticRemoveInput = {
 
 export function applyOptimisticAdd(draft: OptimisticStore, input: OptimisticAddInput) {
   const messages = draft.message[input.sessionID]
-  if (!messages) {
-    draft.message[input.sessionID] = [input.message]
-  }
   if (messages) {
     const result = Binary.search(messages, input.message.id, (m) => m.id)
     messages.splice(result.index, 0, input.message)
+  } else {
+    draft.message[input.sessionID] = [input.message]
   }
   draft.part[input.message.id] = sortParts(input.parts)
 }
@@ -105,6 +104,7 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
       return globalSync.child(directory)
     }
     const absolute = (path: string) => (current()[0].path.directory + "/" + path).replace("//", "/")
+    const messageInitialSize = 50
     const messagePageSize = 400
     const inflight = new Map<string, Promise<void>>()
     const inflightDiff = new Map<string, Promise<void>>()
@@ -122,11 +122,6 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
       return undefined
     }
 
-    const limitFor = (count: number) => {
-      if (count <= messagePageSize) return messagePageSize
-      return Math.ceil(count / messagePageSize) * messagePageSize
-    }
-
     const fetchMessages = async (input: { client: typeof sdk.client; sessionID: string; limit: number }) => {
       const messages = await retry(() =>
         input.client.session.messages({ sessionID: input.sessionID, limit: input.limit }),
@@ -134,7 +129,6 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
       const items = (messages.data ?? []).filter((x) => !!x?.info?.id)
       const session = items
         .map((x) => x.info)
-        .filter((m) => !!m?.id)
         .sort((a, b) => cmp(a.id, b.id))
       const part = items.map((message) => ({ id: message.info.id, part: sortParts(message.parts) }))
       return {
@@ -157,14 +151,24 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
       setMeta("loading", key, true)
       await fetchMessages(input)
         .then((next) => {
+          // Phase 1: set messages + metadata (triggers timeline render)
           batch(() => {
             input.setStore("message", input.sessionID, reconcile(next.session, { key: "id" }))
-            for (const message of next.part) {
-              input.setStore("part", message.id, reconcile(message.part, { key: "id" }))
-            }
             setMeta("limit", key, input.limit)
             setMeta("complete", key, next.complete)
           })
+
+          // Phase 2: load parts after a frame so the browser can paint message skeletons first
+          const parts = next.part
+          if (parts.length > 0) {
+            requestAnimationFrame(() => {
+              batch(() => {
+                for (const p of parts) {
+                  input.setStore("part", p.id, p.part)
+                }
+              })
+            })
+          }
         })
         .finally(() => {
           setMeta("loading", key, false)
@@ -229,17 +233,27 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
           const client = sdk.client
           const [store, setStore] = globalSync.child(directory)
           const key = keyFor(directory, sessionID)
-          const hasSession = (() => {
-            const match = Binary.search(store.session, sessionID, (s) => s.id)
-            return match.found
-          })()
+          const hasSession = Binary.search(store.session, sessionID, (s) => s.id).found
 
           const hasMessages = store.message[sessionID] !== undefined
           const hydrated = meta.limit[key] !== undefined
           if (hasSession && hasMessages && hydrated) return
 
-          const count = store.message[sessionID]?.length ?? 0
-          const limit = hydrated ? (meta.limit[key] ?? messagePageSize) : limitFor(count)
+          const cached = store.message[sessionID] ?? []
+          const count = cached.length
+          const hasParts = cached.every((message) => store.part[message.id] !== undefined)
+          // "Warm" means we already have enough local messages + parts to render
+          // immediately, so we can skip a blocking message fetch on switch.
+          const warm = hasMessages && !hydrated && count >= messageInitialSize && hasParts
+          const limit = hydrated
+            ? (meta.limit[key] ?? messagePageSize)
+            : warm
+              ? Math.max(count, messageInitialSize)
+              : messageInitialSize
+          if (warm) {
+            setMeta("limit", key, limit)
+            setMeta("complete", key, count < messageInitialSize)
+          }
 
           const sessionReq = hasSession
             ? Promise.resolve()
@@ -260,7 +274,7 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
               })
 
           const messagesReq =
-            hasMessages && hydrated
+            hasMessages && (hydrated || warm)
               ? Promise.resolve()
               : loadMessages({
                   directory,
@@ -289,20 +303,20 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
           const directory = sdk.directory
           const client = sdk.client
           const [store, setStore] = globalSync.child(directory)
+          const key = keyFor(directory, sessionID)
           const existing = store.todo[sessionID]
+          const cached = globalSync.data.session_todo[sessionID]
           if (existing !== undefined) {
-            if (globalSync.data.session_todo[sessionID] === undefined) {
+            if (cached === undefined) {
               globalSync.todo.set(sessionID, existing)
             }
             return
           }
 
-          const cached = globalSync.data.session_todo[sessionID]
           if (cached !== undefined) {
             setStore("todo", sessionID, reconcile(cached, { key: "id" }))
           }
 
-          const key = keyFor(directory, sessionID)
           return runInflight(inflightTodo, key, () =>
             retry(() => client.session.todo({ sessionID })).then((todo) => {
               const list = todo.data ?? []
