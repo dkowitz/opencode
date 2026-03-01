@@ -11,10 +11,12 @@ export namespace PackageRegistry {
   }
 
   export async function info(pkg: string, field: string, cwd?: string): Promise<string | null> {
+    const abort = AbortSignal.timeout(10_000)
     const result = Process.spawn([which(), "info", pkg, field], {
       cwd,
       stdout: "pipe",
       stderr: "pipe",
+      abort,
       env: {
         ...process.env,
         BUN_BE_BUN: "1",
