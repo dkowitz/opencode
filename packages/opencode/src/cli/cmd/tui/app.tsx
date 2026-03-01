@@ -19,6 +19,8 @@ import { DialogThemeList } from "@tui/component/dialog-theme-list"
 import { DialogHelp } from "./ui/dialog-help"
 import { CommandProvider, useCommandDialog } from "@tui/component/dialog-command"
 import { DialogAgent } from "@tui/component/dialog-agent"
+import { DialogGitLabWorkflowModel } from "@tui/component/dialog-gitlab-workflow-model"
+import { isWorkflowModel, GitLabModelCache } from "@gitlab/gitlab-ai-provider"
 import { DialogSessionList } from "@tui/component/dialog-session-list"
 import { KeybindProvider } from "@tui/context/keybind"
 import { ThemeProvider, useTheme } from "@tui/context/theme"
@@ -673,6 +675,67 @@ function App() {
     }
   })
 
+  let gitlabDiscoveredFor: string | null = null
+  let gitlabLastDiscoverTrigger = 0
+  createEffect(() => {
+    const currentModel = local.model.current()
+    const trigger = local.model.gitlabWorkflowDiscoverTrigger()
+    if (!currentModel) return
+    if (currentModel.providerID !== "gitlab" || !isWorkflowModel(currentModel.modelID)) {
+      gitlabDiscoveredFor = null
+      local.model.setGitLabWorkflowSubModelName(null)
+      return
+    }
+    const modelKey = `${currentModel.providerID}/${currentModel.modelID}`
+    const isRetrigger = trigger > gitlabLastDiscoverTrigger
+    gitlabLastDiscoverTrigger = trigger
+    if (gitlabDiscoveredFor === modelKey && !isRetrigger) return
+    gitlabDiscoveredFor = modelKey
+    untrack(() => {
+      const instanceUrl = process.env.GITLAB_INSTANCE_URL || "https://gitlab.com"
+      const fileCache = new GitLabModelCache(process.cwd(), instanceUrl)
+      const cached = fileCache.load()
+      const hasCachedSelection = !!(cached?.selectedModelName && cached?.selectedModelRef)
+      if (cached?.selectedModelName) {
+        local.model.setGitLabWorkflowSubModelName(cached.selectedModelName)
+      }
+
+      if (!hasCachedSelection) {
+        toast.show({ variant: "info", message: "Discovering GitLab DAP models...", duration: 60000 })
+      }
+      sdk
+        .fetch(`${sdk.url}/gitlab-workflow-model-select/discover`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        })
+        .then((r) => r.json())
+        .then((data: any) => {
+          if (data.status === "no_provider") {
+            toast.show({ variant: "error", message: "GitLab provider not configured", duration: 3000 })
+          } else if (data.status === "no_models") {
+            toast.show({ variant: "warning", message: "No GitLab DAP models found", duration: 3000 })
+          } else if (data.status === "cached") {
+            toast.dismiss()
+            if (data.modelName) local.model.setGitLabWorkflowSubModelName(data.modelName)
+          } else if (data.status === "pinned" || data.status === "default") {
+            if (data.status === "pinned") {
+              toast.show({ variant: "info", message: `Using pinned model: ${data.modelRef}`, duration: 3000 })
+            } else {
+              toast.dismiss()
+            }
+            if (data.modelName) local.model.setGitLabWorkflowSubModelName(data.modelName)
+          } else if (data.status === "asked" && data.modelName) {
+            toast.dismiss()
+            local.model.setGitLabWorkflowSubModelName(data.modelName)
+          }
+        })
+        .catch((err) => {
+          toast.show({ variant: "error", message: `GitLab DAP discovery failed: ${err}`, duration: 3000 })
+        })
+    })
+  })
+
   sdk.event.on(TuiEvent.CommandExecute.type, (evt) => {
     command.trigger(evt.properties.command)
   })
@@ -732,6 +795,45 @@ function App() {
       message: `OpenCode v${evt.properties.version} is available. Run 'opencode upgrade' to update manually.`,
       duration: 10000,
     })
+  })
+
+  sdk.event.listen((e) => {
+    if ((e.name as string) !== "gitlab_workflow_model_select.asked") return
+    const evt = e.details as unknown as {
+      type: string
+      properties: { id: string; models: { name: string; ref: string; isDefault?: boolean }[] }
+    }
+    const { id, models } = evt.properties
+    let replied = false
+    const reply = (modelRef: string | null, modelName?: string | null) => {
+      if (replied) return
+      replied = true
+      sdk
+        .fetch(`${sdk.url}/gitlab-workflow-model-select/${id}/reply`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ modelRef, modelName }),
+        })
+        .catch(() => {})
+    }
+    toast.dismiss()
+    dialog.replace(
+      () => (
+        <DialogGitLabWorkflowModel
+          requestID={id}
+          models={models}
+          onReply={(modelRef: string | null) => {
+            const selected = models.find((m) => m.ref === modelRef)
+            reply(modelRef, selected?.name ?? null)
+            dialog.clear()
+            if (modelRef && selected) {
+              local.model.setGitLabWorkflowSubModelName(selected.name)
+            }
+          }}
+        />
+      ),
+      () => reply(null),
+    )
   })
 
   return (

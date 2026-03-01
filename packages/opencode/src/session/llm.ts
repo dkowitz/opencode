@@ -22,6 +22,8 @@ import { SystemPrompt } from "./system"
 import { Flag } from "@/flag/flag"
 import { PermissionNext } from "@/permission/next"
 import { Auth } from "@/auth"
+import { GitLabWorkflowLanguageModel, type AiModel } from "@gitlab/gitlab-ai-provider"
+import { GitLabWorkflowModelSelect } from "@/session/gitlab-workflow-model-select"
 
 export namespace LLM {
   const log = Log.create({ service: "llm" })
@@ -148,6 +150,43 @@ export namespace LLM {
       isCodex || provider.id.includes("github-copilot") ? undefined : ProviderTransform.maxOutputTokens(input.model)
 
     const tools = await resolveTools(input)
+
+    // Wire tool executor for DWS workflow models.
+    // DWS drives the agentic loop server-side and requests tool execution via WebSocket.
+    // We bridge those requests through OpenCode's resolved tools (which include permission gating).
+    if (language instanceof GitLabWorkflowLanguageModel) {
+      const cachedRef = await GitLabWorkflowModelSelect.getLastSelection()
+      const cachedName = await GitLabWorkflowModelSelect.getLastSelectionName()
+      l.debug("gitlab workflow model seed", { cachedRef, cachedName, existingSelected: language.selectedModelRef })
+      if (cachedRef) {
+        language.selectedModelRef = cachedRef
+      }
+      if (cachedName) {
+        language.selectedModelName = cachedName
+      }
+
+      language.onSelectModel = async (models: AiModel[]) => {
+        const cached = await GitLabWorkflowModelSelect.getLastSelection()
+        if (cached && models.some((m) => m.ref === cached)) return cached
+        return null
+      }
+
+      language.toolExecutor = async (name: string, argsJson: string, id: string) => {
+        const t = tools[name]
+        if (!t?.execute) return { result: "", error: `Unknown tool: ${name}` }
+        try {
+          const args = JSON.parse(argsJson)
+          const result = await t.execute(args, {
+            toolCallId: id,
+            messages: input.messages,
+            abortSignal: input.abort,
+          })
+          return { result: typeof result === "string" ? result : JSON.stringify(result) }
+        } catch (err) {
+          return { result: "", error: err instanceof Error ? err.message : String(err) }
+        }
+      }
+    }
 
     // LiteLLM and some Anthropic proxies require the tools parameter to be present
     // when message history contains tool calls, even if no tools are being used.

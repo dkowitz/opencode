@@ -606,6 +606,28 @@ export type EventSessionIdle = {
   }
 }
 
+export type EventGitlabWorkflowModelSelectAsked = {
+  type: "gitlab_workflow_model_select.asked"
+  properties: {
+    id: string
+    sessionID: string
+    models: Array<{
+      name: string
+      ref: string
+      isDefault?: boolean
+    }>
+  }
+}
+
+export type EventGitlabWorkflowModelSelectReplied = {
+  type: "gitlab_workflow_model_select.replied"
+  properties: {
+    sessionID: string
+    requestID: string
+    modelRef: string | null
+  }
+}
+
 export type QuestionOption = {
   /**
    * Display text (1-5 words, concise)
@@ -975,6 +997,8 @@ export type Event =
   | EventPermissionReplied
   | EventSessionStatus
   | EventSessionIdle
+  | EventGitlabWorkflowModelSelectAsked
+  | EventGitlabWorkflowModelSelectReplied
   | EventQuestionAsked
   | EventQuestionReplied
   | EventQuestionRejected
@@ -3894,6 +3918,120 @@ export type QuestionRejectResponses = {
 }
 
 export type QuestionRejectResponse = QuestionRejectResponses[keyof QuestionRejectResponses]
+
+export type GitlabWorkflowModelSelectListData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/gitlab-workflow-model-select"
+}
+
+export type GitlabWorkflowModelSelectListResponses = {
+  /**
+   * List of pending GitLab workflow model selection requests
+   */
+  200: Array<{
+    id: string
+    sessionID: string
+    models: Array<{
+      name: string
+      ref: string
+      isDefault?: boolean
+    }>
+  }>
+}
+
+export type GitlabWorkflowModelSelectListResponse =
+  GitlabWorkflowModelSelectListResponses[keyof GitlabWorkflowModelSelectListResponses]
+
+export type GitlabWorkflowModelSelectDiscoverData = {
+  body?: {
+    sessionID?: string
+    force?: boolean
+  }
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/gitlab-workflow-model-select/discover"
+}
+
+export type GitlabWorkflowModelSelectDiscoverResponses = {
+  /**
+   * Discovery result
+   */
+  200: {
+    status: "asked" | "cached" | "pinned" | "default" | "no_models" | "no_provider"
+    modelRef?: string | null
+    modelName?: string | null
+  }
+}
+
+export type GitlabWorkflowModelSelectDiscoverResponse =
+  GitlabWorkflowModelSelectDiscoverResponses[keyof GitlabWorkflowModelSelectDiscoverResponses]
+
+export type GitlabWorkflowModelSelectClearData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/gitlab-workflow-model-select/clear"
+}
+
+export type GitlabWorkflowModelSelectClearResponses = {
+  /**
+   * Cache cleared
+   */
+  200: boolean
+}
+
+export type GitlabWorkflowModelSelectClearResponse =
+  GitlabWorkflowModelSelectClearResponses[keyof GitlabWorkflowModelSelectClearResponses]
+
+export type GitlabWorkflowModelSelectReplyData = {
+  body?: {
+    modelRef: string | null
+    modelName?: string | null
+  }
+  path: {
+    requestID: string
+  }
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/gitlab-workflow-model-select/{requestID}/reply"
+}
+
+export type GitlabWorkflowModelSelectReplyErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+  /**
+   * Not found
+   */
+  404: NotFoundError
+}
+
+export type GitlabWorkflowModelSelectReplyError =
+  GitlabWorkflowModelSelectReplyErrors[keyof GitlabWorkflowModelSelectReplyErrors]
+
+export type GitlabWorkflowModelSelectReplyResponses = {
+  /**
+   * Selection processed
+   */
+  200: boolean
+}
+
+export type GitlabWorkflowModelSelectReplyResponse =
+  GitlabWorkflowModelSelectReplyResponses[keyof GitlabWorkflowModelSelectReplyResponses]
 
 export type ProviderListData = {
   body?: never

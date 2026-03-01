@@ -40,6 +40,11 @@ import type {
   FindSymbolsResponses,
   FindTextResponses,
   FormatterStatusResponses,
+  GitlabWorkflowModelSelectClearResponses,
+  GitlabWorkflowModelSelectDiscoverResponses,
+  GitlabWorkflowModelSelectListResponses,
+  GitlabWorkflowModelSelectReplyErrors,
+  GitlabWorkflowModelSelectReplyResponses,
   GlobalConfigGetResponses,
   GlobalConfigUpdateErrors,
   GlobalConfigUpdateResponses,
@@ -2450,6 +2455,144 @@ export class Question extends HeyApiClient {
   }
 }
 
+export class GitlabWorkflowModelSelect extends HeyApiClient {
+  /**
+   * List pending GitLab workflow model selections
+   */
+  public list<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).get<GitlabWorkflowModelSelectListResponses, unknown, ThrowOnError>({
+      url: "/gitlab-workflow-model-select",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Discover available GitLab workflow models and publish selection event
+   */
+  public discover<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      sessionID?: string
+      force?: boolean
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "sessionID" },
+            { in: "body", key: "force" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<GitlabWorkflowModelSelectDiscoverResponses, unknown, ThrowOnError>({
+      url: "/gitlab-workflow-model-select/discover",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Clear cached GitLab workflow model selection
+   */
+  public clear<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<GitlabWorkflowModelSelectClearResponses, unknown, ThrowOnError>({
+      url: "/gitlab-workflow-model-select/clear",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Reply to GitLab workflow model selection
+   */
+  public reply<ThrowOnError extends boolean = false>(
+    parameters: {
+      requestID: string
+      directory?: string
+      workspace?: string
+      modelRef?: string | null
+      modelName?: string | null
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "requestID" },
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "modelRef" },
+            { in: "body", key: "modelName" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<
+      GitlabWorkflowModelSelectReplyResponses,
+      GitlabWorkflowModelSelectReplyErrors,
+      ThrowOnError
+    >({
+      url: "/gitlab-workflow-model-select/{requestID}/reply",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+}
+
 export class Oauth extends HeyApiClient {
   /**
    * OAuth authorize
@@ -3926,6 +4069,11 @@ export class OpencodeClient extends HeyApiClient {
   private _question?: Question
   get question(): Question {
     return (this._question ??= new Question({ client: this.client }))
+  }
+
+  private _gitlabWorkflowModelSelect?: GitlabWorkflowModelSelect
+  get gitlabWorkflowModelSelect(): GitlabWorkflowModelSelect {
+    return (this._gitlabWorkflowModelSelect ??= new GitlabWorkflowModelSelect({ client: this.client }))
   }
 
   private _provider?: Provider
